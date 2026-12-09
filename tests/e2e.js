@@ -302,6 +302,13 @@ await sleep(1200);
 const savedProfile = await page.evaluate(async () => (await import('/js/api.js')).api.profile((await import('/js/api.js')).myId()));
 ok(savedProfile.profile.bio.includes('сицилианку'), '«о себе» сохранено');
 ok(savedProfile.profile.exp === 'клубный игрок', 'опыт сохранён');
+const profileGaps = await page.evaluate(() => {
+  const g = s => document.querySelector(s)?.getBoundingClientRect();
+  const f = g('#profile-content .user-figures'), b = g('#profile-content .user-bio-card'), a = g('#profile-content #achievements');
+  return { figBio: f && b ? Math.round(b.top - f.bottom) : null, bioAch: b && a ? Math.round(a.top - b.bottom) : null };
+});
+ok(profileGaps.figBio >= 12, `«О себе» не наползает на блоки статистики (зазор ${profileGaps.figBio}px)`);
+ok(profileGaps.bioAch >= 12, `под «О себе» есть воздух до достижений (${profileGaps.bioAch}px)`);
 const avatarOk = await page.evaluate(async () => {
   const url = window.__e2eAvatarUrl;
   const r = await fetch(url);
@@ -312,6 +319,12 @@ await page.evaluate(() => document.querySelector('#see-public').click());
 await sleep(1200);
 ok(await visible(page, '#user-root .user-head'), 'публичный профиль открывается');
 ok((await text(page, '#user-root')).includes('сицилианку'), 'в публичном профиле видно «о себе»');
+const pubGap = await page.evaluate(() => {
+  const b = document.querySelector('#user-root .user-bio')?.getBoundingClientRect();
+  const f = document.querySelector('#user-root .user-figures')?.getBoundingClientRect();
+  return b && f ? Math.round(f.top - b.bottom) : null;
+});
+ok(pubGap === null || pubGap >= 12, `в чужом профиле «о себе» не липнет к показателям (${pubGap}px)`);
 // приватность: закрываем профиль и проверяем чужой взгляд
 await page.evaluate(async () => {
   const { api } = await import('/js/api.js');

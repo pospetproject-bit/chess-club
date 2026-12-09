@@ -657,8 +657,10 @@ input[type=text]:focus { border-color: var(--accent); }
 .user-name { margin: 6px 0 0 !important; font-size: 18px; }
 .user-exp { margin-top: 2px; }
 .user-bio { font-size: 13.5px; line-height: 1.55; margin: 8px 0 0; color: var(--text); white-space: pre-wrap; }
-.user-bio-card { font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
-.user-figures { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; width: 100%; margin-top: 12px; }
+.user-bio-card { font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; margin-top: 14px; }
+.bio-label { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.user-figures { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; width: 100%; margin: 12px 0; }
+.user-head .user-figures { margin-bottom: 0; }
 .user-figures > div { background: #171d2b; border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; }
 .user-figures b { display: block; font-size: 17px; font-weight: 800; color: var(--accent2); }
 .user-figures span { font-size: 10px; color: var(--muted); }
@@ -724,3 +726,4 @@ body { text-align: center; }
 .premium-banner li::before { content: '♛ '; color: var(--accent); }
 .player-bar .pname.clickable, .player-bar .avatar.clickable { cursor: pointer; }
 .player-bar .pname.clickable:hover { color: var(--accent2); }
+.user-bio-hint { margin-top: 14px; }

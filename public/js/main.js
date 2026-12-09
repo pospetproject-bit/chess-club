@@ -182,7 +182,7 @@ async function renderProfile() {
       <div><b>${me?.lessons_done ?? 0}</b><span>уроков</span></div>
       <div><b>${me?.quest_streak ?? 0}</b><span>🔥 заданий</span></div>
     </div>
-    ${me?.bio ? `<div class="card user-bio-card">${esc(me.bio)}</div>` : '<p class="muted">Расскажи о себе — это увидят другие игроки в твоём профиле.</p>'}
+    ${me?.bio ? `<div class="card user-bio-card"><div class="bio-label">О себе</div>${esc(me.bio)}</div>` : '<p class="muted user-bio-hint">Расскажи о себе — это увидят другие игроки в твоём профиле.</p>'}
     <div id="achievements" style="margin-top:14px"></div>
     <h3 style="margin-top:14px">Настройки</h3>
     <div id="settings"></div>
