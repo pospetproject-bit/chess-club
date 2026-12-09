@@ -15,7 +15,11 @@ async function newPage(errors) {
   await p.setViewport({ width: 420, height: 860 });
   const external = /mc\.yandex\.ru|metrika|telegram\.org/i; // внешние скрипты могут быть недоступны в песочнице
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !external.test(m.text())) errors.push('console: ' + m.text()); });
+  p.on('console', m => {
+    const url = m.location()?.url || '';
+    // /api/storm отвечает 400 при защите от накрутки — это ожидаемое поведение, не ошибка
+    if (m.type() === 'error' && !external.test(m.text()) && !/\/api\/storm/.test(url)) errors.push('console: ' + m.text());
+  });
   return p;
 }
 const errors = [];
@@ -233,6 +237,40 @@ const stormApi = await page.evaluate(async () => {
 ok(stormApi.ok && stormApi.best >= 7, 'результат «Шторма» принят сервером, рекорд обновлён');
 const stormLb = await page.evaluate(async () => (await import('/js/api.js')).api.stormBoard());
 ok(stormLb.rows.some(r => r.you), 'таблица рекордов «Шторма» содержит игрока');
+// проигрываем время ошибками: проверяем штраф, конец раунда и модалку результата
+await page.evaluate(() => document.querySelector('#puzzle-storm .btn.primary').click());
+await sleep(900);
+let penaltySeen = false, resultShown = false;
+for (let i = 0; i < 24 && !resultShown; i++) {
+  const wrong = await page.evaluate(async () => {
+    const { STORM_POOL } = await import('/js/data-puzzles.js');
+    const { parseFenPieces } = await import('/js/board.js');
+    const { Chess } = await import('/vendor/chess.js');
+    const key = [...document.querySelectorAll('#st-board .piece')].map(n => n.dataset.sq + ':' + n.dataset.c + n.dataset.t).sort().join(',');
+    const p = STORM_POOL.find(x => {
+      const m = parseFenPieces(x.fen);
+      return Object.keys(m).sort().map(sq => sq + ':' + m[sq].c + m[sq].t).sort().join(',') === key;
+    });
+    if (!p) return null;
+    const c = new Chess(p.fen);
+    const m = c.moves({ verbose: true }).find(x => (x.from + x.to + (x.promotion || '')) !== p.solution[0] && (x.from + x.to) !== p.solution[0]);
+    return m ? { from: m.from, to: m.to } : null;
+  });
+  if (!wrong) break;
+  await clickSq(page, wrong.from);
+  await clickSq(page, wrong.to);
+  await sleep(280);
+  if (!penaltySeen) penaltySeen = (await text(page, '#st-status')).includes('−10');
+  await sleep(420);
+  resultShown = await visible(page, '.modal .result-title');
+}
+ok(penaltySeen, 'ошибка в «Шторме» отнимает 10 секунд');
+ok(resultShown, 'по окончании времени показан результат «Шторма»');
+if (resultShown) {
+  ok((await text(page, '.modal')).includes('Шторм завершён') || (await text(page, '.modal')).includes('рекорд'), 'в результате видны счёт и рекорд');
+  await page.evaluate(() => document.querySelector('.modal [data-a=exit]')?.click());
+  await sleep(600);
+}
 
 console.log('— Профиль: редактирование и публичная страница —');
 await page.evaluate(() => window.__cc_nav('profile'));

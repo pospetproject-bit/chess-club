@@ -282,9 +282,10 @@ export function recordStorm(u, run) {
   const score = Math.max(0, Math.min(200, Math.round(Number(run?.score) || 0)));
   const mistakes = Math.max(0, Math.min(200, Math.round(Number(run?.mistakes) || 0)));
   const seconds = Math.max(1, Math.min(400, Math.round(Number(run?.seconds) || 0)));
-  // защита от накрутки: не больше ~1 задачи в 1.5 секунды и не чаще раза в 40 секунд
+  // защита от накрутки: не больше ~1 задачи в 1.5 секунды;
+  // пустой раунд (0 задач) принимаем всегда — рекорд он не меняет
   if (score > Math.ceil(seconds / 1.5) + 2) return { ok: false, error: 'too fast' };
-  if (u.storm_last && Date.now() - u.storm_last < 40000) return { ok: false, error: 'too often' };
+  if (score > 0 && u.storm_last && Date.now() - u.storm_last < 25000) return { ok: false, error: 'too often' };
   u.storm_last = Date.now();
   const record = score > (u.storm_best || 0);
   u.storm_best = Math.max(u.storm_best || 0, score);
