@@ -2,6 +2,8 @@
 import { el, esc } from './util.js';
 import { api, state, myId } from './api.js';
 import { sound } from './sound.js';
+import { openProfile } from './profile.js';
+import { showStormBoard } from './storm.js';
 
 let scope = 'all';
 
@@ -25,6 +27,10 @@ export async function renderRating() {
       <div><b>${me?.best_streak ?? 0}</b><span>лучшая серия</span></div>
     </div>`;
   root.appendChild(card);
+
+  const stormBtn = el('button', 'btn sm block storm-lb-btn', '⚡ Рекорды «Шторма задач»');
+  stormBtn.onclick = () => { sound.click(); showStormBoard(); };
+  root.appendChild(stormBtn);
 
   // вкладки
   const tabs = el('div', 'seg-tabs');
@@ -52,8 +58,11 @@ export async function renderRating() {
       <span class="lb-rating">${r.rating}</span>
       <span class="lb-games">${r.games}</span>
       <span class="lb-wl"><i class="w">${r.w}</i>/<i class="d">${r.d}</i>/<i class="l">${r.l}</i></span>`;
+    row.classList.add('clickable');
+    row.title = r.you ? 'Мой профиль' : 'Открыть профиль игрока';
+    row.onclick = () => { sound.click(); openProfile(r.id); };
     table.appendChild(row);
   }
   root.appendChild(table);
-  root.appendChild(el('p', 'muted lb-note', 'Рейтинг Elo: победа приносит очки, поражение — отнимает, ничья — небольшой сдвиг к центру. Играй рейтинговые партии с другом или ботом, чтобы подняться в таблице.'));
+  root.appendChild(el('p', 'muted lb-note', 'Рейтинг Elo: победа приносит очки, поражение — отнимает, ничья — небольшой сдвиг к центру. Нажми на игрока, чтобы открыть его профиль: статистика, достижения и партии.'));
 }

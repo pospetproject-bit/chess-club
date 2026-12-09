@@ -17,6 +17,8 @@ const TITLES = {
   analysis: 'Разбор партии',
   room: 'Игра с другом',
   tourney: 'Турнир',
+  storm: 'Шторм задач',
+  user: 'Профиль игрока',
 };
 
 const ready = () => typeof window !== 'undefined' && typeof window.ym === 'function';

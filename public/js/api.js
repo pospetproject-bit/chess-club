@@ -114,4 +114,10 @@ export const api = {
   puzzleSolved: id => req('/puzzles/solved', { method: 'POST', body: { id } }),
   lessonDone: id => req('/lessons/done', { method: 'POST', body: { id } }),
   tournaments: () => req('/tournaments'),
+  quests: () => req('/quests'),
+  claimQuest: id => req('/quests/claim', { method: 'POST', body: { id } }),
+  storm: run => req('/storm', { method: 'POST', body: run }),
+  stormBoard: () => req('/storm/leaderboard'),
+  profile: id => req('/profile/' + encodeURIComponent(id)),
+  saveProfile: patch => req('/profile', { method: 'POST', body: patch }),
 };

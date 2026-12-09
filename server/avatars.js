@@ -13,9 +13,16 @@ export function avatarSig(id) {
   return crypto.createHmac('sha256', KEY).update(String(id)).digest('hex').slice(0, 16);
 }
 
+// Версии загруженных игроками аватарок — чтобы браузер не держал старую картинку.
+const versions = new Map();
+export function setAvatarVersion(id, ts) {
+  if (ts) versions.set(String(id), ts); else versions.delete(String(id));
+}
+
 export function avatarUrl(id) {
   if (!id) return null;
-  return `/avatar/${encodeURIComponent(String(id))}?s=${avatarSig(id)}`;
+  const v = versions.get(String(id));
+  return `/avatar/${encodeURIComponent(String(id))}?s=${avatarSig(id)}${v ? '&v=' + v : ''}`;
 }
 
 export function checkAvatarSig(id, sig) {

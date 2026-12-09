@@ -1,4 +1,6 @@
 // Достижения (ачивки). Красивые SVG-бейджи рисует клиент (public/js/achievements.js).
+import { LESSONS } from '../public/js/data-lessons.js';
+const LESSON_COUNT = LESSONS.length;
 // tier: bronze / silver / gold. icon — ключ глифа для бейджа.
 export const ACHIEVEMENTS = [
   { id: 'first_game',  tier: 'bronze', icon: 'flag',      title: 'Первая партия',   desc: 'Сыграть свою первую партию' },
@@ -17,6 +19,12 @@ export const ACHIEVEMENTS = [
   { id: 'rating_1800', tier: 'gold',   icon: 'diamond',   title: 'Гроссмейстер',    desc: 'Достичь рейтинга 1800' },
   { id: 'lessons_all', tier: 'gold',   icon: 'cap',       title: 'Выпускник',       desc: 'Пройти все уроки' },
   { id: 'premium',     tier: 'gold',   icon: 'gem',       title: 'Меценат',         desc: 'Оформить Премиум' },
+  { id: 'storm_10',    tier: 'bronze', icon: 'bolt',      title: 'Штормовой заплыв', desc: 'Решить 10 задач за один «Шторм»' },
+  { id: 'storm_20',    tier: 'silver', icon: 'bolt',      title: 'Гроза доски',     desc: 'Решить 20 задач за один «Шторм»' },
+  { id: 'storm_30',    tier: 'gold',   icon: 'diamond',   title: 'Ураган',          desc: 'Решить 30 задач за один «Шторм»' },
+  { id: 'puzzle_50',   tier: 'silver', icon: 'puzzle',    title: 'Тактик клуба',    desc: 'Решить 50 разных задач' },
+  { id: 'quests_7',    tier: 'gold',   icon: 'flame',     title: 'Неделя в клубе',  desc: '7 дней подряд закрывать все задания дня' },
+  { id: 'profile_done',tier: 'bronze', icon: 'star',      title: 'Лицо клуба',      desc: 'Поставить аватарку и рассказать о себе' },
 ];
 export const achById = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));
 
@@ -38,7 +46,13 @@ const CONDITIONS = {
   wins_50: u => wins(u) >= 50,
   rating_1500: u => u.rating >= 1500,
   rating_1800: u => u.rating >= 1800,
-  lessons_all: u => (u.lessons_done || 0) >= 13,
+  lessons_all: u => (u.lessons_done || 0) >= LESSON_COUNT,
+  storm_10: u => (u.storm_best || 0) >= 10,
+  storm_20: u => (u.storm_best || 0) >= 20,
+  storm_30: u => (u.storm_best || 0) >= 30,
+  puzzle_50: u => (u.puzzles_solved || 0) >= 50,
+  quests_7: u => (u.quest_best || 0) >= 7,
+  profile_done: u => !!u.avatar_ts && (u.bio || '').trim().length >= 10,
   premium: u => u.premium_until > Date.now(),
 };
 

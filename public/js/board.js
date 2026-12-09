@@ -300,6 +300,28 @@ export class BoardView {
         p.style.setProperty('--spin', (Math.random() * 360) + 'deg');
         this.fxEl.appendChild(p);
       }
+    } else if (this.theme === 'ice') {
+      for (let i = 0; i < 10; i++) {
+        const f = el('div', 'flake');
+        const sz = (2 + Math.random() * 3) + 'px';
+        f.style.width = sz; f.style.height = sz;
+        f.style.left = (Math.random() * 100) + '%';
+        f.style.animationDuration = (7 + Math.random() * 6) + 's';
+        f.style.animationDelay = (-Math.random() * 10) + 's';
+        f.style.setProperty('--sway', (14 + Math.random() * 30) + 'px');
+        this.fxEl.appendChild(f);
+      }
+    } else if (this.theme === 'royal') {
+      for (let i = 0; i < 12; i++) {
+        const s = el('div', 'star gold');
+        s.style.left = (Math.random() * 96 + 2) + '%';
+        s.style.top = (Math.random() * 96 + 2) + '%';
+        s.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+        s.style.animationDelay = (-Math.random() * 4) + 's';
+        const sz = (1.5 + Math.random() * 2) + 'px';
+        s.style.width = sz; s.style.height = sz;
+        this.fxEl.appendChild(s);
+      }
     } else if (this.theme === 'midnight') {
       for (let i = 0; i < 16; i++) {
         const s = el('div', 'star');

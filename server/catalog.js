@@ -32,29 +32,9 @@ export const CATALOG = [
   { id: 'hints_20', type: 'consumable', stars: 35, credit: { hints: 20 },
     title: '20 подсказок', desc: 'Подсказка показывает лучший ход движка в партии с ботом.' },
 
-  // ── Доски ────────────────────────────────────────────────
-  { id: 'board_emerald', type: 'cosmetic', stars: 49, grants: ['board:emerald'],
-    title: 'Изумруд', desc: 'Турнирная доска со светящимся следом хода — видно весь путь фигуры.' },
-  { id: 'board_marble', type: 'cosmetic', stars: 49, grants: ['board:marble'],
-    title: 'Мрамор', desc: 'Каменные прожилки и золотая инкрустация последнего хода.' },
-  { id: 'board_midnight', type: 'cosmetic', stars: 49, grants: ['board:midnight'],
-    title: 'Полночь', desc: 'Тёмная доска с мерцающим звёздным небом.' },
-  { id: 'board_sakura', type: 'cosmetic', stars: 49, grants: ['board:sakura'],
-    title: 'Сакура', desc: 'Нежная доска с падающими лепестками сакуры.' },
-  { id: 'boards_pack', type: 'bundle', stars: 139,
-    grants: ['board:emerald', 'board:marble', 'board:midnight', 'board:sakura'],
-    title: 'Все премиум-доски', desc: 'Четыре доски со скидкой 29%.', badge: 'sale' },
-
-  // ── Фигуры ───────────────────────────────────────────────
-  { id: 'pieces_ivory', type: 'cosmetic', stars: 69, grants: ['pieces:ivory'],
-    title: 'Слоновая кость', desc: 'Резные фигуры классической формы: тёплая кость против чёрного дерева.' },
-  { id: 'pieces_neon', type: 'cosmetic', stars: 69, grants: ['pieces:neon'],
-    title: 'Неон', desc: 'Киберпанк-набор со светящимся контуром.' },
-  { id: 'pieces_crystal', type: 'cosmetic', stars: 69, grants: ['pieces:crystal'],
-    title: 'Хрусталь', desc: 'Гранёные полупрозрачные фигуры, как огранённые самоцветы.' },
-  { id: 'pieces_pack', type: 'bundle', stars: 169,
-    grants: ['pieces:ivory', 'pieces:neon', 'pieces:crystal'],
-    title: 'Все премиум-фигуры', desc: 'Три набора со скидкой 18%.', badge: 'sale' },
+  // ── Доски и фигуры: БЕСПЛАТНО для всех ───────────────────
+  // Косметика больше не продаётся: 10 досок и 7 наборов фигур открыты каждому.
+  // Ключи доступа выдаются автоматически в db.hasAccess (FREE_GRANTS).
 
   // ── Уроки: 16 курсов по 19⭐ (курс «Основы» бесплатный) ───
   ...lessonProducts,
@@ -64,16 +44,22 @@ export const CATALOG = [
 
   // ── Задачи ───────────────────────────────────────────────
   { id: 'puzzles_pack', type: 'content', stars: 69, grants: ['puzzles:all'],
-    title: 'Пакет задач «Мат в 1–2»', desc: '12 тактических задач с проверкой решения и подсказками.' },
+    title: 'Вся библиотека задач', desc: '219 задач с проверкой решения и подсказками: мат в 1–2, вилки, связки, выигрыш фигуры. Набор дня и «Шторм задач» бесплатны всегда.' },
 ];
 
 export const byId = Object.fromEntries(CATALOG.map(p => [p.id, p]));
 
+// Косметика бесплатна для всех игроков (и старых, и новых).
+export const FREE_GRANTS = [
+  'board:emerald', 'board:marble', 'board:midnight', 'board:sakura',
+  'board:ice', 'board:carbon', 'board:royal',
+  'pieces:ivory', 'pieces:neon', 'pieces:crystal',
+  'pieces:minimal', 'pieces:wood', 'pieces:outline',
+];
+
 // Что входит в премиум-подписку (виртуальные grants)
 export const PREMIUM_GRANTS = [
   'no_ads',
-  'board:emerald', 'board:marble', 'board:midnight', 'board:sakura',
-  'pieces:ivory', 'pieces:neon', 'pieces:crystal',
   ...ALL_LESSON_GRANTS,
   'puzzles:all',
 ];

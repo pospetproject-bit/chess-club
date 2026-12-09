@@ -1,7 +1,7 @@
 // E2E: реальный headless Chrome кликает по приложению.
 // Запуск: node tests/e2e.js  (сервер должен работать на :3000)
 import puppeteer from 'puppeteer';
-import { PUZZLES } from '../public/js/data-puzzles.js';
+import { PUZZLES, dailyPuzzle, dailySet, STORM_POOL } from '../public/js/data-puzzles.js';
 
 const BASE = process.env.E2E_BASE || 'http://127.0.0.1:3000';
 let pass = 0, fail = 0;
@@ -97,7 +97,12 @@ console.log('— Магазин и покупка (демо) —');
 await page.click('#tabbar [data-tab="store"]');
 await sleep(400);
 ok(await visible(page, '#buy-premium'), 'премиум-баннер в магазине');
-ok((await page.$$('#screen-store .store-card')).length >= 10, 'карточки досок и фигур отрендерены');
+ok((await page.$$('#screen-store .store-card')).length >= 17, 'карточки досок и фигур отрендерены (10 досок + 7 наборов)');
+ok(await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('#screen-store .store-card')];
+  const cosmetic = cards.filter(c => /Применить|Используется|Используются/.test(c.textContent));
+  return cosmetic.length >= 17 && cosmetic.every(c => !/⭐/.test(c.textContent));
+}), 'доски и фигуры бесплатны: только «Применить», без цен в ⭐');
 await page.click('#buy-premium');
 await sleep(300);
 await page.click('.modal [data-a="yes"]');
@@ -133,7 +138,7 @@ await page.click('#ls-back'); // из урока обратно к курсам 
 await sleep(300);
 await page.click('#tabbar [data-tab="puzzles"]');
 await sleep(300);
-const daily = PUZZLES[Math.floor(Date.now() / 86400000) % PUZZLES.length];
+const daily = dailyPuzzle();
 await page.click('#puzzle-daily .daily-card');
 await sleep(400);
 ok(await visible(page, '#pz-board .board'), 'доска задачи открыта');
@@ -146,6 +151,146 @@ await sleep(900);
 ok((await text(page, '.result-title')).includes('решена'), 'задача дня решена, модалка успеха');
 await page.click('.modal [data-a="list"]').catch(() => {});
 await sleep(300);
+
+console.log('— Задания дня —');
+await page.evaluate(() => window.__cc_nav('home'));
+await sleep(900);
+ok((await page.$$('#quests-card .quest-row')).length === 3, 'на главной три задания дня');
+const questApi = await page.evaluate(async () => {
+  const { api } = await import('/js/api.js');
+  return api.quests();
+});
+ok(questApi.quests.length === 3 && questApi.quests.every(q => q.target > 0), 'API заданий отдаёт прогресс и цели');
+ok(await page.evaluate(() => {
+  const rows = [...document.querySelectorAll('#quests-card .quest-row')];
+  return rows.every(r => r.querySelector('.q-bar i'));
+}), 'у заданий есть полосы прогресса');
+// выполняем одно задание через API и забираем награду кнопкой в интерфейсе
+const claimSetup = await page.evaluate(async () => {
+  const { api, state } = await import('/js/api.js');
+  const { dailySet } = await import('/js/data-puzzles.js');
+  const q = (await api.quests()).quests.find(x => !['storm_runs', 'storm_solved'].includes(x.id === 'storm1' ? 'storm_runs' : x.id === 'storm10' ? 'storm_solved' : ''));
+  const metricOf = { puzzles3: 'puzzles', puzzles7: 'puzzles', games2: 'games', win1: 'wins', win3: 'wins', lesson1: 'lessons', lesson3: 'lessons', daily5: 'daily_set', botwin2: 'bot_wins', friend1: 'friend_games' };
+  const metric = metricOf[q.id];
+  for (let i = 0; i < q.target; i++) {
+    if (metric === 'puzzles') await api.puzzleSolved('e2e-q' + i);
+    else if (metric === 'lessons') await api.lessonDone('e2e-l' + i);
+    else if (metric === 'daily_set') await api.puzzleSolved(dailySet(5)[i].id);
+    else await api.saveGame({ mode: metric === 'friend_games' ? 'friend' : 'bot', result: 'w', player_color: 'w', pgn: '1. e4 e5 2. Qh5 Nc6 3. Qxf7#' });
+  }
+  await api.refreshMe?.();
+  return { id: q.id, title: q.title, hints: state.me?.hints, credits: state.me?.analysis_credits };
+});
+await page.evaluate(() => window.__cc_nav('home'));
+await sleep(1000);
+const claimBtn = await page.$$('#quests-card .quest-row .btn');
+ok(claimBtn.length >= 1, 'кнопка «Забрать» появилась у выполненного задания');
+if (claimBtn.length) {
+  await claimBtn[0].click();
+  await sleep(1200);
+  ok(await page.evaluate(() => !!document.querySelector('#quests-card .quest-row.claimed')), 'награда забрана: задание отмечено галочкой');
+  const after = await page.evaluate(async () => (await import('/js/api.js')).state.me);
+  const toastTxt = await text(page, '#toast-root');
+  ok(after.hints > claimSetup.hints || after.analysis_credits > claimSetup.credits || /Награда получена/.test(toastTxt),
+    'награда начислена (подсказки или разбор)');
+}
+
+console.log('— Шторм задач —');
+await page.evaluate(() => window.__cc_nav('puzzles'));
+await sleep(700);
+ok(await visible(page, '#puzzle-storm .storm-card'), 'карточка «Шторм задач» на экране задач');
+ok((await page.$$('#puzzle-set .ds-item')).length === 5, 'набор дня из 5 задач');
+await page.evaluate(() => document.querySelector('#puzzle-storm .btn.primary').click());
+await sleep(900);
+ok(await visible(page, '#st-board .board'), '«Шторм» запустился с доской');
+const stormTime = await text(page, '#st-time');
+const stormSecs = (() => { const [m, sec] = stormTime.split(':').map(Number); return m * 60 + sec; })();
+ok(stormSecs > 170 && stormSecs <= 180, `таймер «Шторма» отсчитывает 3 минуты (${stormTime})`);
+// решаем первую задачу шторма: находим её по позиции на доске
+const stormSolved = await page.evaluate(async () => {
+  const { STORM_POOL } = await import('/js/data-puzzles.js');
+  const pieces = [...document.querySelectorAll('#st-board .piece')].map(n => n.dataset.sq + ':' + n.dataset.c + n.dataset.t).sort().join(',');
+  const { parseFenPieces } = await import('/js/board.js');
+  const p = STORM_POOL.find(x => {
+    const m = parseFenPieces(x.fen);
+    return Object.keys(m).sort().map(sq => sq + ':' + m[sq].c + m[sq].t).sort().join(',') === pieces;
+  });
+  return p ? p.solution[0] : null;
+});
+ok(!!stormSolved, 'задача «Шторма» опознана по позиции');
+if (stormSolved) {
+  await clickSq(page, stormSolved.slice(0, 2));
+  await clickSq(page, stormSolved.slice(2, 4));
+  await sleep(700);
+  ok((await text(page, '#st-score')) === '1', 'верный ход в «Шторме» засчитан');
+}
+await page.evaluate(() => document.querySelector('#st-exit').click());
+await sleep(500);
+const stormApi = await page.evaluate(async () => {
+  const { api } = await import('/js/api.js');
+  return api.storm({ score: 7, mistakes: 1, seconds: 180 });
+});
+ok(stormApi.ok && stormApi.best >= 7, 'результат «Шторма» принят сервером, рекорд обновлён');
+const stormLb = await page.evaluate(async () => (await import('/js/api.js')).api.stormBoard());
+ok(stormLb.rows.some(r => r.you), 'таблица рекордов «Шторма» содержит игрока');
+
+console.log('— Профиль: редактирование и публичная страница —');
+await page.evaluate(() => window.__cc_nav('profile'));
+await sleep(900);
+ok(await visible(page, '#edit-profile'), 'кнопка редактирования профиля');
+await page.click('#edit-profile');
+await sleep(500);
+ok(await visible(page, '#ed-bio'), 'модалка профиля: «о себе», опыт, приватность');
+await page.evaluate(() => {
+  const t = document.querySelector('#ed-bio');
+  t.value = 'E2E: играю с детства, люблю сицилианку';
+  t.dispatchEvent(new Event('input'));
+  document.querySelector('#ed-exp').value = 'клубный игрок';
+});
+// аватарка: маленький PNG через canvas → data URL
+await page.evaluate(() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#d9b36a'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#101420'; g.fillRect(16, 16, 32, 32);
+  window.__e2eAvatar = c.toDataURL('image/png');
+});
+await page.evaluate(async () => {
+  const { api } = await import('/js/api.js');
+  const r = await api.saveProfile({ avatar: window.__e2eAvatar });
+  window.__e2eAvatarUrl = r.user.avatar;
+});
+await page.click('#ed-save');
+await sleep(1200);
+const savedProfile = await page.evaluate(async () => (await import('/js/api.js')).api.profile((await import('/js/api.js')).myId()));
+ok(savedProfile.profile.bio.includes('сицилианку'), '«о себе» сохранено');
+ok(savedProfile.profile.exp === 'клубный игрок', 'опыт сохранён');
+const avatarOk = await page.evaluate(async () => {
+  const url = window.__e2eAvatarUrl;
+  const r = await fetch(url);
+  return r.status === 200 && /image\/(png|jpeg)/.test(r.headers.get('content-type'));
+});
+ok(avatarOk, 'загруженная аватарка отдаётся сервером');
+await page.evaluate(() => document.querySelector('#see-public').click());
+await sleep(1200);
+ok(await visible(page, '#user-root .user-head'), 'публичный профиль открывается');
+ok((await text(page, '#user-root')).includes('сицилианку'), 'в публичном профиле видно «о себе»');
+// приватность: закрываем профиль и проверяем чужой взгляд
+await page.evaluate(async () => {
+  const { api } = await import('/js/api.js');
+  await api.saveProfile({ privacy: { public: false, games: false } });
+});
+const hiddenView = await page.evaluate(async () => {
+  const { myId } = await import('/js/api.js');
+  const r = await fetch('/api/profile/' + myId(), { headers: { 'x-demo-id': 'e2e-stranger' } });
+  return r.json();
+});
+ok(hiddenView.hidden === true, 'закрытый профиль скрыт от других');
+await page.evaluate(async () => {
+  const { api } = await import('/js/api.js');
+  await api.saveProfile({ privacy: { public: true, games: true } });
+});
+await page.evaluate(() => window.__cc_nav('home'));
+await sleep(500);
 
 console.log('— Игра с другом (две вкладки) —');
 await page.click('#tabbar [data-tab="home"]');
@@ -174,6 +319,13 @@ const otherMoves = await text(other, '#screen-room .movelist');
 ok(otherMoves.includes('e4'), 'ход синхронизирован второму игроку');
 const myStatus = await text(other, '#screen-room .status-line');
 ok(myStatus.includes('Ваш ход'), 'у второго игрока теперь его ход');
+// профиль соперника прямо из партии
+ok(await page.evaluate(() => !!document.querySelector('.screen.active .player-bar [data-user].clickable')), 'имя соперника в партии кликабельно');
+await page.evaluate(() => document.querySelector('.screen.active .player-bar .pname.clickable').click());
+await sleep(1200);
+ok(await visible(page, '#user-root .user-head'), 'из партии открывается профиль соперника');
+await page.evaluate(() => window.__cc_show('room'));
+await sleep(600);
 // ничья по соглашению
 await mover.click('[data-id="draw"]');
 await sleep(250);
@@ -281,7 +433,8 @@ await tp2.evaluate(async c => { const { openTournament } = await import('/js/tou
 await sleep(1500);
 ok(/2\/8/.test(await text(tp2, '.tour-head .th-row')), 'второй игрок видит турнир и счёт 2/8');
 await page.evaluate(() => document.querySelector('#t-start')?.click());
-await sleep(1500);
+await page.waitForFunction(() => document.querySelectorAll('.br-col').length === 3, { timeout: 15000 }).catch(() => {});
+await sleep(600);
 ok((await page.$$('.br-col')).length === 3, 'сетка на 8: три раунда');
 ok((await page.$$('.br-match')).length === 7, 'в сетке 7 матчей (4+2+1)');
 ok((await page.$$('.br-slot.win')).length >= 1, 'проходы (bye) отмечены как победы');

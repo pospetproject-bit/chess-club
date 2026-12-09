@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { byId, PREMIUM_GRANTS } from './catalog.js';
+import { byId, PREMIUM_GRANTS, FREE_GRANTS } from './catalog.js';
 import { BOT_RATING, K_FRIEND, K_BOT, delta, scoreOf } from './rating.js';
-import { avatarUrl } from './avatars.js';
+import { avatarUrl, setAvatarVersion } from './avatars.js';
+import { rollDaily, questView, claimQuest, isDailySetPuzzle, today } from './quests.js';
 import { checkAchievements } from './achievements.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -15,6 +16,11 @@ const DATABASE_URL = process.env.DATABASE_URL || '';
 
 let db = { users: {}, games: {}, purchases: [], tournaments: {} };
 let pool = null;
+// Загруженные игроками аватарки храним отдельно от основного документа:
+// в Postgres — таблица cc_media, локально — data/media.json.
+let media = {};
+const mediaCache = new Map();
+const MEDIA_FILE = path.join(ROOT, 'media.json');
 
 export async function initDb() {
   if (DATABASE_URL) {
@@ -22,16 +28,21 @@ export async function initDb() {
     await pool.query('CREATE TABLE IF NOT EXISTS cc_state (id INTEGER PRIMARY KEY, data JSONB NOT NULL)');
     const r = await pool.query('SELECT data FROM cc_state WHERE id = 1');
     if (r.rows.length) db = r.rows[0].data;
+    await pool.query('CREATE TABLE IF NOT EXISTS cc_media (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, ts BIGINT NOT NULL)');
     console.log('[db] Postgres подключён (DATABASE_URL)');
   } else {
     try { db = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
+    try { media = JSON.parse(fs.readFileSync(MEDIA_FILE, 'utf8')); } catch {}
     console.log('[db] JSON-файл (локальный режим)');
   }
   // миграция переименованных наборов фигур: gold→ivory, space→crystal
   for (const u of Object.values(db.users || {})) {
     if (Array.isArray(u.owned)) {
       u.owned = u.owned.map(g => g === 'pieces:gold' ? 'pieces:ivory' : g === 'pieces:space' ? 'pieces:crystal' : g);
+      // косметика стала бесплатной — убираем её из купленного, чтобы не путать
+      u.owned = u.owned.filter(g => !FREE_GRANTS.includes(g));
     }
+    if (u.avatar_ts) setAvatarVersion(u.id, u.avatar_ts);
   }
 }
 
@@ -92,19 +103,30 @@ export function getUser(id, name = 'Игрок') {
       achievements: [], opponents: {},
       puzzles_solved: 0, puzzles_ids: [],
       lessons_done: 0, lessons_ids: [],
+      bio: '', exp: '', avatar_ts: 0,
+      privacy: { public: true, games: true },
+      storm_best: 0, storm_runs: 0, storm_solved_total: 0,
+      quest_streak: { day: '', count: 0 }, quest_best: 0,
     };
     save();
   }
   // миграция старых профилей: недостающие поля
   const u0 = db.users[key];
   if (u0.rating === undefined) { u0.rating = 1200; u0.rating_games = 0; u0.win_streak = 0; u0.best_streak = 0; u0.achievements = []; u0.opponents = {}; u0.puzzles_solved = 0; u0.puzzles_ids = []; u0.lessons_done = 0; u0.lessons_ids = []; }
-  if (name && name !== 'Игрок' && db.users[key].name !== name) { db.users[key].name = name; save(); }
-  return db.users[key];
+  const u = db.users[key];
+  if (u.bio === undefined) { u.bio = ''; u.exp = ''; u.avatar_ts = 0; u.privacy = { public: true, games: true }; }
+  if (u.storm_best === undefined) { u.storm_best = 0; u.storm_runs = 0; u.storm_solved_total = 0; }
+  if (!u.quest_streak) { u.quest_streak = { day: '', count: 0 }; u.quest_best = 0; }
+  if (!u.privacy) u.privacy = { public: true, games: true };
+  if (u.avatar_ts) setAvatarVersion(u.id, u.avatar_ts);
+  if (name && name !== 'Игрок' && u.name !== name) { u.name = name; save(); }
+  return u;
 }
 
 export const isPremium = u => u.premium_until > Date.now();
 
 export function hasAccess(u, key) {
+  if (FREE_GRANTS.includes(key)) return true; // доски и фигуры бесплатны для всех
   if (isPremium(u)) {
     if (key === 'analysis' || key === 'hints') return true;
     if (PREMIUM_GRANTS.includes(key)) return true;
@@ -185,6 +207,10 @@ export function saveGame(u, g) {
   const mine = Object.values(db.games).filter(x => x.user === u.id).sort((a, b) => b.ts - a.ts);
   for (const old of mine.slice(60)) delete db.games[old.id];
   const fresh = checkAchievements(u, { win, mode, difficulty: g.difficulty, hintsUsed: g.hints_used || 0 });
+  bumpDaily(u, 'games');
+  if (win) bumpDaily(u, 'wins');
+  if (win && mode === 'bot') bumpDaily(u, 'bot_wins');
+  if (mode === 'friend') bumpDaily(u, 'friend_games');
   save();
   return { ...game, new_achievements: fresh };
 }
@@ -212,10 +238,25 @@ export function leaderboard(scope, u) {
   return { rows, you };
 }
 
+// ── Дневные счётчики (для ежедневных заданий) ────────────────
+export function bumpDaily(u, metric, n = 1) {
+  const d = rollDaily(u, today());
+  d[metric] = (d[metric] || 0) + n;
+  save();
+  return d;
+}
+
 export function recordPuzzle(u, pid) {
   u.puzzles_ids = u.puzzles_ids || [];
   if (!u.puzzles_ids.includes(pid)) { u.puzzles_ids.push(pid); u.puzzles_solved = u.puzzles_ids.length; }
   const fresh = checkAchievements(u, {});
+  bumpDaily(u, 'puzzles');
+  // «набор дня» засчитываем один раз за задачу в рамках сегодняшнего дня
+  if (isDailySetPuzzle(pid)) {
+    u.daily_seen ||= { day: '', ids: [] };
+    if (u.daily_seen.day !== today()) u.daily_seen = { day: today(), ids: [] };
+    if (!u.daily_seen.ids.includes(pid)) { u.daily_seen.ids.push(pid); bumpDaily(u, 'daily_set'); }
+  }
   save();
   return fresh;
 }
@@ -223,8 +264,50 @@ export function recordLesson(u, lid) {
   u.lessons_ids = u.lessons_ids || [];
   if (!u.lessons_ids.includes(lid)) { u.lessons_ids.push(lid); u.lessons_done = u.lessons_ids.length; }
   const fresh = checkAchievements(u, {});
+  bumpDaily(u, 'lessons');
   save();
   return fresh;
+}
+
+// ── Ежедневные задания ───────────────────────────────────────
+export function quests(u) { const v = questView(u); save(); return v; }
+export function claimQuestReward(u, id) {
+  const r = claimQuest(u, id);
+  if (r.ok) { checkAchievements(u, {}); save(); }
+  return { ...r, user: publicUser(u), quests: questView(u) };
+}
+
+// ── «Шторм задач» ────────────────────────────────────────────
+export function recordStorm(u, run) {
+  const score = Math.max(0, Math.min(200, Math.round(Number(run?.score) || 0)));
+  const mistakes = Math.max(0, Math.min(200, Math.round(Number(run?.mistakes) || 0)));
+  const seconds = Math.max(1, Math.min(400, Math.round(Number(run?.seconds) || 0)));
+  // защита от накрутки: не больше ~1 задачи в 1.5 секунды и не чаще раза в 40 секунд
+  if (score > Math.ceil(seconds / 1.5) + 2) return { ok: false, error: 'too fast' };
+  if (u.storm_last && Date.now() - u.storm_last < 40000) return { ok: false, error: 'too often' };
+  u.storm_last = Date.now();
+  const record = score > (u.storm_best || 0);
+  u.storm_best = Math.max(u.storm_best || 0, score);
+  u.storm_runs = (u.storm_runs || 0) + 1;
+  u.storm_solved_total = (u.storm_solved_total || 0) + score;
+  bumpDaily(u, 'storm_runs');
+  bumpDaily(u, 'storm_solved', score);
+  const fresh = checkAchievements(u, {});
+  save();
+  return { ok: true, score, mistakes, record, best: u.storm_best, runs: u.storm_runs, new_achievements: fresh, user: publicUser(u) };
+}
+
+export function stormLeaderboard(u) {
+  const rows = Object.values(db.users)
+    .filter(x => (x.storm_best || 0) > 0 && x.privacy?.public !== false)
+    .sort((a, b) => (b.storm_best || 0) - (a.storm_best || 0) || (b.storm_runs || 0) - (a.storm_runs || 0))
+    .slice(0, 50)
+    .map((x, i) => ({
+      rank: i + 1, id: x.id, name: x.name, avatar: avatarUrl(x.id),
+      best: x.storm_best || 0, runs: x.storm_runs || 0, you: u && x.id === u.id,
+    }));
+  const you = u ? (rows.find(r => r.you) || { rank: null, best: u.storm_best || 0, runs: u.storm_runs || 0, you: true }) : null;
+  return { rows, you };
 }
 
 // Пользователь без создания записи (для аватаров и публичных данных).
@@ -256,13 +339,117 @@ export function publicUser(u) {
     premium_until: u.premium_until, premium: isPremium(u),
     hints: isPremium(u) ? '∞' : u.hints,
     analysis_credits: isPremium(u) ? '∞' : u.analysis_credits,
-    owned: isPremium(u) ? [...new Set([...u.owned, ...PREMIUM_GRANTS])] : u.owned,
+    owned: [...new Set([...u.owned, ...FREE_GRANTS, ...(isPremium(u) ? PREMIUM_GRANTS : [])])],
     stats: u.stats,
     rating: u.rating ?? 1200, rating_games: u.rating_games || 0,
     win_streak: u.win_streak || 0, best_streak: u.best_streak || 0,
     achievements: u.achievements || [],
     puzzles_solved: u.puzzles_solved || 0, lessons_done: u.lessons_done || 0,
+    bio: u.bio || '', exp: u.exp || '',
+    privacy: { public: u.privacy?.public !== false, games: u.privacy?.games !== false },
+    storm_best: u.storm_best || 0, storm_runs: u.storm_runs || 0,
+    quest_streak: u.quest_streak?.count || 0, quest_best: u.quest_best || 0,
+    created: u.created || 0,
   };
+}
+
+// ── Профиль: редактирование и публичная страница ─────────────
+const EXP_LEVELS = ['новичок', 'любитель', 'клубный игрок', 'разрядник', 'кандидат в мастера', 'мастер', 'тренер'];
+export const EXPERIENCE_LEVELS = EXP_LEVELS;
+
+export function updateProfile(u, body = {}) {
+  const patch = {};
+  if (typeof body.bio === 'string') { u.bio = body.bio.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300); patch.bio = u.bio; }
+  if (typeof body.exp === 'string') {
+    const e = body.exp.trim().slice(0, 40);
+    u.exp = EXP_LEVELS.includes(e) ? e : e.replace(/[<>]/g, '').slice(0, 40);
+    patch.exp = u.exp;
+  }
+  if (body.privacy && typeof body.privacy === 'object') {
+    u.privacy = {
+      public: body.privacy.public !== false,
+      games: body.privacy.games !== false,
+    };
+    patch.privacy = u.privacy;
+  }
+  save();
+  return { ok: true, user: publicUser(u), patch };
+}
+
+// публичная карточка игрока (с учётом приватности)
+export function publicProfile(id, viewer) {
+  const u = peekUser(id);
+  if (!u) return { ok: false, error: 'not found' };
+  const mine = viewer && String(viewer.id) === String(u.id);
+  if (u.privacy?.public === false && !mine) {
+    return { ok: true, hidden: true, profile: { id: u.id, name: u.name, avatar: avatarUrl(u.id) } };
+  }
+  const base = publicUser(u);
+  delete base.hints; delete base.analysis_credits; delete base.owned; delete base.privacy;
+  const games = (u.privacy?.games !== false || mine)
+    ? listGames(u).slice(0, 12).map(g => ({
+        id: g.id, mode: g.mode, difficulty: g.difficulty, result: g.result,
+        player_color: g.player_color, ts: g.ts, rated: g.rated, rating_delta: g.rating_delta,
+        pgn: g.pgn, analyzed: g.analyzed,
+      }))
+    : null;
+  return { ok: true, mine, profile: { ...base, you: mine }, games, games_hidden: games === null };
+}
+
+// ── Загруженные аватарки ─────────────────────────────────────
+export async function putCustomAvatar(u, dataUrl) {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) return { ok: false, error: 'bad image' };
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > 300000) return { ok: false, error: 'image too large' };
+  const id = String(u.id), ts = Date.now();
+  if (pool) {
+    await pool.query(
+      'INSERT INTO cc_media (id, mime, data, ts) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO UPDATE SET mime=$2, data=$3, ts=$4',
+      [id, m[1], m[2], ts]
+    );
+  } else {
+    media[id] = { mime: m[1], data: m[2], ts };
+    fs.mkdirSync(ROOT, { recursive: true });
+    fs.writeFileSync(MEDIA_FILE, JSON.stringify(media));
+  }
+  mediaCache.set(id, { buf, mime: m[1], ts });
+  u.avatar_ts = ts;
+  setAvatarVersion(id, ts);
+  save();
+  return { ok: true, avatar: avatarUrl(id) };
+}
+
+export async function dropCustomAvatar(u) {
+  const id = String(u.id);
+  if (pool) await pool.query('DELETE FROM cc_media WHERE id = $1', [id]);
+  else { delete media[id]; fs.mkdirSync(ROOT, { recursive: true }); fs.writeFileSync(MEDIA_FILE, JSON.stringify(media)); }
+  mediaCache.delete(id);
+  u.avatar_ts = 0;
+  setAvatarVersion(id, null);
+  save();
+  return { ok: true };
+}
+
+export async function getCustomAvatar(id) {
+  const key = String(id);
+  const u = peekUser(key);
+  if (!u?.avatar_ts) return null;
+  const hit = mediaCache.get(key);
+  if (hit && hit.ts === u.avatar_ts) return hit;
+  let row = null;
+  if (pool) {
+    const r = await pool.query('SELECT mime, data, ts FROM cc_media WHERE id = $1', [key]);
+    row = r.rows[0] || null;
+  } else row = media[key] || null;
+  if (!row) return null;
+  const out = { buf: Buffer.from(row.data, 'base64'), mime: row.mime, ts: Number(row.ts) };
+  mediaCache.set(key, out);
+  if (mediaCache.size > 300) {
+    const oldest = [...mediaCache.keys()].slice(0, 100);
+    for (const k of oldest) mediaCache.delete(k);
+  }
+  return out;
 }
 
 // ── Турниры ──────────────────────────────────────────────────────────

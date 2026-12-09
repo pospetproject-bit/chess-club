@@ -300,12 +300,14 @@ class FriendGame {
       captured: capturedBy[enemy], capturedColor: this.you, matDiff: enemy === 'w' ? diff : -diff,
       clock: st.tc !== 'none' && clocks ? clocks[enemy] : null,
       isTurn: st.status === 'active' && turn === enemy, pieceSet: this.board.set,
+      userId: st.players?.[enemy]?.id || null,
     });
     setPlayerBar(this.ui.barBottom, {
       name: names(this.you), avatar: '🙂', avatarUrl: st.players?.[this.you]?.avatar || apiState.me?.avatar || null,
       captured: capturedBy[this.you], capturedColor: enemy, matDiff: this.you === 'w' ? diff : -diff,
       clock: st.tc !== 'none' && clocks ? clocks[this.you] : null,
       isTurn: st.status === 'active' && turn === this.you, pieceSet: this.board.set,
+      userId: st.players?.[this.you]?.id || null,
     });
     const checkSq = st.check ? kingSquare(this.mirror, turn) : null;
     this.board.rememberHL({ last: st.lastMove ? [st.lastMove.from, st.lastMove.to] : null, check: checkSq });

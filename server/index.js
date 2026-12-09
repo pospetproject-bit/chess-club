@@ -19,7 +19,7 @@ await db.initDb();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const app = express();
-app.use(express.json({ limit: '100kb' }));
+app.use(express.json({ limit: '600kb' })); // аватарка приходит как data URL
 app.disable('x-powered-by');
 
 // --- аватары: публичный, но подписанный HMAC URL (картинки не могут слать заголовки авторизации) ---
@@ -28,7 +28,8 @@ app.get('/avatar/:id', async (req, res) => {
   if (!checkAvatarSig(id, req.query.s)) return res.status(403).end();
   try {
     const u = db.peekUser(id);
-    const { buf, mime } = await getAvatar(id, u?.name || '?', u?.photo_url || null);
+    const custom = await db.getCustomAvatar(id); // своя аватарка важнее телеграмной
+    const { buf, mime } = custom || await getAvatar(id, u?.name || '?', u?.photo_url || null);
     res.set('Content-Type', mime);
     res.set('Cache-Control', 'public, max-age=86400');
     res.send(buf);
@@ -66,6 +67,8 @@ app.get('/api/config', (req, res) => {
     },
     catalog: CATALOG,
     achievements: ACHIEVEMENTS,
+    experience: db.EXPERIENCE_LEVELS,
+    freeCosmetics: true,
     support: process.env.SUPPORT_USERNAME || null,
   });
 });
@@ -146,6 +149,41 @@ app.post('/api/analysis/unlock', (req, res) => {
 
 // Турниры: список моих (создать/играть — по WebSocket)
 app.get('/api/tournaments', (req, res) => res.json({ items: tours.summaries(req.user.id) }));
+
+// --- Ежедневные задания ---
+app.get('/api/quests', (req, res) => res.json(db.quests(req.user)));
+app.post('/api/quests/claim', (req, res) => {
+  const r = db.claimQuestReward(req.user, String(req.body?.id || '').slice(0, 20));
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  res.json(r);
+});
+
+// --- «Шторм задач» ---
+app.post('/api/storm', (req, res) => {
+  const r = db.recordStorm(req.user, req.body || {});
+  if (!r.ok) return res.status(400).json({ error: r.error });
+  res.json(r);
+});
+app.get('/api/storm/leaderboard', (req, res) => res.json(db.stormLeaderboard(req.user)));
+
+// --- Профили ---
+app.get('/api/profile/:id', (req, res) => {
+  const r = db.publicProfile(String(req.params.id).slice(0, 64), req.user);
+  if (!r.ok) return res.status(404).json({ error: r.error });
+  res.json(r);
+});
+app.post('/api/profile', async (req, res) => {
+  const body = req.body || {};
+  const r = db.updateProfile(req.user, body);
+  if (typeof body.avatar === 'string' && body.avatar) {
+    const a = await db.putCustomAvatar(req.user, body.avatar);
+    if (!a.ok) return res.status(400).json({ error: a.error });
+  } else if (body.avatar === null) {
+    await db.dropCustomAvatar(req.user);
+    invalidateAvatar(req.user.id);
+  }
+  res.json({ ok: true, user: db.publicUser(req.user) });
+});
 
 app.get('/healthz', (req, res) => res.send('ok'));
 

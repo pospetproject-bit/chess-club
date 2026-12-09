@@ -8,16 +8,39 @@ import { sound } from './sound.js';
 import { kingSquare } from './game-ui.js';
 
 // solution: чередование ходов игрока и автоответов соперника (uci)
-import { PUZZLES } from './data-puzzles.js';
+import { PUZZLES, dailySet, dailyPuzzle as pickDaily } from './data-puzzles.js';
+import { startStorm, showStormBoard, stormBest } from './storm.js';
 export { PUZZLES };
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const dayNum = () => Math.floor(Date.now() / 86400000);
-export const dailyPuzzle = () => PUZZLES[dayNum() % PUZZLES.length];
+export const dailyPuzzle = () => pickDaily();
 const solved = () => store.get('puzzles_solved', []);
 const streak = () => store.get('puzzle_streak', { day: '', count: 0 });
 
 export function renderPuzzles() {
+  // «Шторм задач» — бесплатный режим на скорость
+  const sRoot = document.getElementById('puzzle-storm');
+  if (sRoot) {
+    sRoot.innerHTML = '';
+    const sc = el('div', 'card storm-card');
+    sc.innerHTML = `
+      <div class="storm-ico">⚡</div>
+      <div class="grow">
+        <h3 style="margin:0">Шторм задач</h3>
+        <p class="muted">3 минуты, задачи подряд. Ошибка — минус 10 секунд.</p>
+      </div>
+      <div class="storm-best"><b>${stormBest()}</b><span>рекорд</span></div>`;
+    const row = el('div', 'btn-row');
+    const play = el('button', 'btn primary', '⚡ Играть');
+    play.onclick = () => startStorm();
+    const lb = el('button', 'btn', '🏅 Рекорды');
+    lb.onclick = () => showStormBoard();
+    row.append(play, lb);
+    sc.appendChild(row);
+    sRoot.appendChild(sc);
+  }
+
   const daily = dailyPuzzle();
   const st = streak();
   const dailySolved = solved().includes(daily.id + ':' + todayStr());
@@ -34,17 +57,42 @@ export function renderPuzzles() {
   card.onclick = () => startPuzzle(daily, true);
   dRoot.appendChild(card);
 
+  // набор дня: 5 задач разной сложности, бесплатно, новые каждый день
+  const setRoot = document.getElementById('puzzle-set');
+  if (setRoot) {
+    setRoot.innerHTML = '';
+    const set = dailySet(5);
+    const doneCount = set.filter(p => solved().includes(p.id + ':' + todayStr())).length;
+    const card = el('div', 'card');
+    card.innerHTML = `<div class="quests-head"><h3 style="margin:0">🎯 Набор дня — 5 задач</h3>
+      <span class="badge ${doneCount === 5 ? 'green' : 'gold'}">${doneCount}/5</span></div>
+      <p class="muted">От лёгкой к сложной. Бесплатно, обновляется каждый день.</p>`;
+    const list = el('div', 'daily-set');
+    set.forEach((p, i) => {
+      const ok = solved().includes(p.id + ':' + todayStr());
+      const it = el('div', 'ds-item' + (ok ? ' done' : ''));
+      it.innerHTML = `<span class="ds-n">${ok ? '✓' : i + 1}</span>
+        <span class="ds-t">${esc(p.theme)}</span>
+        <span class="ds-r">~${p.rating}</span>`;
+      it.onclick = () => startPuzzle(p, i === 0);
+      list.appendChild(it);
+    });
+    card.appendChild(list);
+    setRoot.appendChild(card);
+  }
+
   const root = document.getElementById('puzzle-list');
-  root.innerHTML = `<h3 style="margin:14px 0 8px">Библиотека задач ${has('puzzles:all') ? '' : '🔒'}</h3>`;
+  root.innerHTML = `<h3 style="margin:14px 0 8px">Библиотека задач (${PUZZLES.length}) ${has('puzzles:all') ? '' : '🔒'}</h3>`;
   if (!has('puzzles:all')) {
     const banner = el('div', 'card');
-    banner.innerHTML = `<p class="muted" style="line-height:1.5">Откройте все ${PUZZLES.length} задач (мат в 1–2 хода, вилки, связки, сквозные удары) — или решайте по одной бесплатной задаче каждый день.</p>
+    banner.innerHTML = `<p class="muted" style="line-height:1.5">Откройте все ${PUZZLES.length} задач (мат в 1–2 хода, вилки, связки, выигрыш фигуры). Набор дня из 5 задач и «Шторм задач» бесплатны всегда.</p>
       <button class="btn primary block" id="pz-unlock">Открыть все задачи — ${priceOf('puzzles_pack')} ⭐</button>`;
     banner.querySelector('#pz-unlock').onclick = async () => { if (await purchase('puzzles_pack')) renderPuzzles(); };
     root.appendChild(banner);
   }
   const grid = el('div', 'store-grid');
-  for (const p of PUZZLES) {
+  const shown = has('puzzles:all') ? PUZZLES : PUZZLES.slice(0, 24);
+  for (const p of shown) {
     const unlocked = has('puzzles:all') || p.id === daily.id;
     const isSolved = solved().some(s => s.startsWith(p.id + ':'));
     const c = el('div', 'store-card');
@@ -58,6 +106,10 @@ export function renderPuzzles() {
     grid.appendChild(c);
   }
   root.appendChild(grid);
+  if (shown.length < PUZZLES.length) {
+    const more = el('p', 'muted', `Показаны первые ${shown.length} задач из ${PUZZLES.length}. Открой библиотеку целиком — или решай набор дня и «Шторм» бесплатно.`);
+    root.appendChild(more);
+  }
 }
 
 export function startPuzzle(puzzle, isDaily = false) {

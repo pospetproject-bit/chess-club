@@ -2,18 +2,11 @@
 import { el, esc, toast, store } from './util.js';
 import { state, has, isPremium, purchase } from './api.js';
 import { pieceSVG, PIECE_SETS } from './pieces.js';
+import { BOARD_THEMES } from './data-boards.js';
+export { BOARD_THEMES };
 import { sound } from './sound.js';
 import { PACKS, LESSONS } from './data-lessons.js';
 
-const BOARD_THEMES = [
-  { id: 'classic', name: 'Классика', free: true },
-  { id: 'green', name: 'Турнирная', free: true },
-  { id: 'blue', name: 'Океан', free: true },
-  { id: 'emerald', name: 'Изумруд', product: 'board_emerald' },
-  { id: 'marble', name: 'Мрамор', product: 'board_marble' },
-  { id: 'midnight', name: 'Полночь', product: 'board_midnight' },
-  { id: 'sakura', name: 'Сакура', product: 'board_sakura' },
-];
 
 function miniBoard(theme, set) {
   let squares = '';
@@ -57,7 +50,6 @@ export function renderStore() {
     const banner = el('div', 'premium-banner');
     banner.innerHTML = `<h3>♛ Премиум — всё включено</h3>
       <ul>
-        <li>Все премиум-доски и наборы фигур</li>
         <li>Безлимитный разбор партий и подсказки</li>
         <li>Все курсы и вся библиотека задач</li>
         <li>Никакой рекламы</li>
@@ -115,56 +107,36 @@ export function renderStore() {
   openLearn.style.marginTop = '10px';
   openLearn.onclick = () => window.__cc_nav('learn');
   s2.appendChild(openLearn);
-  wideCard(s2, { ico: '🧩', title: 'Тактика+ (12 задач)', desc: 'Вся библиотека задач. Задача дня — всегда бесплатно.', product: 'puzzles_pack', ownedKey: 'puzzles:all' });
+  wideCard(s2, { ico: '🧩', title: 'Вся библиотека задач', desc: '219 задач с проверкой решения. Набор дня и «Шторм задач» — всегда бесплатно.', product: 'puzzles_pack', ownedKey: 'puzzles:all' });
 
-  // --- доски ---
-  const s3 = section('🎨 Доски', 'Применяются мгновенно во всех режимах');
+  // --- доски (бесплатно) ---
+  const s3 = section('🎨 Доски — бесплатно', `${BOARD_THEMES.length} досок, все открыты. Применяются мгновенно во всех режимах`);
   const g3 = el('div', 'store-grid');
   const curBoard = store.get('board', 'classic');
   for (const t of BOARD_THEMES) {
     const c = el('div', 'store-card');
-    const owned = t.free || has('board:' + t.id);
-    c.innerHTML = `${miniBoard(t.id, 'classic')}<div class="s-title">${t.name} ${curBoard === t.id ? '<span class="badge blue">выбрана</span>' : ''}</div>`;
-    if (owned) {
-      const b = el('button', 'btn sm block ' + (curBoard === t.id ? 'green' : ''), curBoard === t.id ? '✓ Используется' : 'Применить');
-      b.onclick = () => { store.set('board', t.id); toast(`Доска «${t.name}» применена`, 'ok'); renderStore(); };
-      c.appendChild(b);
-    } else c.appendChild(buyBtn(t.product, 'board:' + t.id));
+    c.innerHTML = `${miniBoard(t.id, 'classic')}<div class="s-title">${t.name} ${curBoard === t.id ? '<span class="badge blue">выбрана</span>' : ''}</div>
+      <div class="muted s-desc">${esc(t.desc || '')}</div>`;
+    const b = el('button', 'btn sm block ' + (curBoard === t.id ? 'green' : ''), curBoard === t.id ? '✓ Используется' : 'Применить');
+    b.onclick = () => { store.set('board', t.id); sound.click(); toast(`Доска «${t.name}» применена`, 'ok'); renderStore(); };
+    c.appendChild(b);
     g3.appendChild(c);
   }
   s3.appendChild(g3);
-  const packB = el('div', 'card');
-  packB.style.cssText = 'display:flex;align-items:center;gap:12px;margin-top:10px';
-  packB.innerHTML = `<div style="flex:1"><h3 style="margin:0">🎁 Все премиум-доски</h3><p class="muted">4 доски со скидкой 29%</p></div>`;
-  const pbWrap = el('div'); pbWrap.style.minWidth = '110px';
-  pbWrap.appendChild(buyBtn('boards_pack', 'board:emerald'));
-  packB.appendChild(pbWrap);
-  s3.appendChild(packB);
-
-  // --- фигуры ---
-  const s4 = section('♞ Наборы фигур');
+  // --- фигуры (бесплатно) ---
+  const s4 = section('♞ Наборы фигур — бесплатно', `${PIECE_SETS.length} наборов с разной скульптурой: от чертежа до резьбы`);
   const g4 = el('div', 'store-grid');
   const curSet = store.get('pieces', 'classic');
   for (const t of PIECE_SETS) {
     const c = el('div', 'store-card');
-    const owned = t.free || has('pieces:' + t.id);
-    c.innerHTML = `${miniBoard('green', t.id)}<div class="s-title">${t.name} ${curSet === t.id ? '<span class="badge blue">выбраны</span>' : ''}</div>`;
-    if (owned) {
-      const b = el('button', 'btn sm block ' + (curSet === t.id ? 'green' : ''), curSet === t.id ? '✓ Используются' : 'Применить');
-      b.onclick = () => { store.set('pieces', t.id); toast(`Фигуры «${t.name}» применены`, 'ok'); renderStore(); };
-      c.appendChild(b);
-    } else c.appendChild(buyBtn('pieces_' + t.id, 'pieces:' + t.id));
+    c.innerHTML = `${miniBoard('green', t.id)}<div class="s-title">${t.name} ${curSet === t.id ? '<span class="badge blue">выбраны</span>' : ''}</div>
+      <div class="muted s-desc">${esc(t.desc || '')}</div>`;
+    const b = el('button', 'btn sm block ' + (curSet === t.id ? 'green' : ''), curSet === t.id ? '✓ Используются' : 'Применить');
+    b.onclick = () => { store.set('pieces', t.id); sound.click(); toast(`Фигуры «${t.name}» применены`, 'ok'); renderStore(); };
+    c.appendChild(b);
     g4.appendChild(c);
   }
   s4.appendChild(g4);
-  const packP = el('div', 'card');
-  packP.style.cssText = 'display:flex;align-items:center;gap:12px;margin-top:10px';
-  packP.innerHTML = `<div style="flex:1"><h3 style="margin:0">🎁 Все премиум-фигуры</h3><p class="muted">3 набора со скидкой 18%</p></div>`;
-  const ppWrap = el('div'); ppWrap.style.minWidth = '110px';
-  ppWrap.appendChild(buyBtn('pieces_pack', 'pieces:neon'));
-  packP.appendChild(ppWrap);
-  s4.appendChild(packP);
-
   // --- без рекламы ---
   const s5 = section('🚫 Комфорт');
   wideCard(s5, { ico: '🚫', title: 'Без рекламы — навсегда', desc: 'Убирает рекламные показы между партиями. Разовая покупка.', product: 'no_ads', ownedKey: 'no_ads' });

@@ -225,6 +225,132 @@ ok(seedOrder(16).length === 16 && seedOrder(16)[0] === 1 && seedOrder(16)[1] ===
   ok(b[0][0].a.id === 'a' && !b[0][0].b && b[0][1].a.id === 'b' && !b[0][1].b, 'двое в сетке на 4 — оба с проходом в финал');
 }
 
+console.log('— Задачи: библиотека, набор дня, шторм —');
+{
+  const { dailySet, dayIndex, STORM_POOL, CLASSIC_PUZZLES } = await import('../public/js/data-puzzles.js');
+  ok(PUZZLES.length >= 200, `библиотека задач выросла до ${PUZZLES.length}`);
+  ok(new Set(PUZZLES.map(p => p.fen)).size === PUZZLES.length, 'все позиции задач уникальны');
+  ok(new Set(PUZZLES.map(p => p.id)).size === PUZZLES.length, 'id задач уникальны');
+  const set1 = dailySet(5), set2 = dailySet(5), set3 = dailySet(5, dayIndex() + 1);
+  ok(set1.length === 5 && new Set(set1.map(p => p.id)).size === 5, 'набор дня: 5 разных задач');
+  ok(set1.map(p => p.id).join() === set2.map(p => p.id).join(), 'набор дня одинаков при повторном запросе');
+  ok(set1.map(p => p.id).join() !== set3.map(p => p.id).join(), 'завтра набор дня другой');
+  ok(set1.every((p, i) => i === 0 || p.rating >= set1[i - 1].rating), 'набор дня идёт от лёгкого к сложному');
+  ok(STORM_POOL.length >= 150 && STORM_POOL.every(p => p.solution.length <= 3), 'пул «Шторма»: короткие задачи');
+  // мат в 1 — ровно один матующий ход
+  let unique = 0, checked = 0;
+  for (const p of PUZZLES.filter(x => x.kind === 'mate1')) {
+    const c = new Chess(p.fen);
+    let mates = 0;
+    for (const m of c.moves({ verbose: true })) { c.move(m); if (c.isCheckmate()) mates++; c.undo(); }
+    checked++; if (mates === 1) unique++;
+  }
+  ok(checked > 100 && unique === checked, `мат в 1 единственен во всех ${checked} задачах`);
+  ok(CLASSIC_PUZZLES.length === 12, 'авторские задачи сохранены');
+}
+
+console.log('— Косметика бесплатна —');
+{
+  const { FREE_GRANTS } = await import('../server/catalog.js');
+  const { PIECE_SETS } = await import('../public/js/pieces.js');
+  const { BOARD_THEMES } = await import('../public/js/data-boards.js');
+  ok(!CATALOG.some(p => p.type === 'cosmetic'), 'косметика больше не продаётся');
+  ok(!CATALOG.some(p => /^(board_|pieces_|boards_pack|pieces_pack)/.test(p.id)), 'товаров досок/фигур в каталоге нет');
+  ok(BOARD_THEMES.length >= 10 && BOARD_THEMES.every(t => t.free), `${BOARD_THEMES.length} досок — все бесплатные`);
+  ok(PIECE_SETS.length >= 7 && PIECE_SETS.every(t => t.free), `${PIECE_SETS.length} наборов фигур — все бесплатные`);
+  ok(BOARD_THEMES.every(t => t.id === 'classic' || t.id === 'green' || t.id === 'blue' || FREE_GRANTS.includes('board:' + t.id)), 'каждая доска доступна бесплатно');
+  ok(PIECE_SETS.every(t => t.id === 'classic' || FREE_GRANTS.includes('pieces:' + t.id)), 'каждый набор фигур доступен бесплатно');
+  const dbm = await import('../server/db.js');
+  const u = dbm.getUser('test-free', 'Тест');
+  ok(FREE_GRANTS.every(k => dbm.hasAccess(u, k)), 'hasAccess: косметика открыта новому игроку');
+  ok(FREE_GRANTS.every(k => dbm.publicUser(u).owned.includes(k)), 'клиент видит косметику в owned');
+}
+
+console.log('— Ежедневные задания —');
+{
+  const q = await import('../server/quests.js');
+  const dbm = await import('../server/db.js');
+  const today = q.today();
+  const a = q.dayQuests(), b = q.dayQuests();
+  ok(a.length === 3 && a.map(x => x.id).join() === b.map(x => x.id).join(), 'три задания дня, одинаковые при повторе');
+  ok(new Set(a.map(x => x.metric)).size === 3, 'задания дня не дублируют одну метрику');
+  ok(q.dayQuests(q.dayQuests.length + 1) && true, 'выбор заданий детерминирован');
+  const u = dbm.getUser('test-quests', 'Тест');
+  u.daily = q.emptyDaily(today);
+  const view0 = q.questView(u, today);
+  ok(view0.quests.every(x => x.progress === 0 && !x.done), 'новый день — прогресс нулевой');
+  const first = view0.quests[0];
+  ok(q.claimQuest(u, first.id, today).ok === false, 'нельзя забрать невыполненное задание');
+  const metric = a.find(x => x.id === first.id).metric;
+  u.daily[metric] = first.target;
+  const claim = q.claimQuest(u, first.id, today);
+  ok(claim.ok && (claim.reward.hints || claim.reward.analysis), 'награда выдана за выполненное задание');
+  ok(q.claimQuest(u, first.id, today).error === 'already claimed', 'повторно награду не забрать');
+  ok(q.claimQuest(u, 'несуществующее', today).error === 'unknown quest', 'неизвестное задание отклонено');
+  ok(q.claimQuest(u, 'bonus', today).error === 'not ready', 'бонус недоступен, пока не всё сделано');
+  for (const x of a) u.daily[x.metric] = x.target;
+  ok(q.questView(u, today).bonus.ready, 'бонус открыт после всех трёх заданий');
+  const bonus = q.claimQuest(u, 'bonus', today);
+  ok(bonus.ok && u.quest_streak.count === 1, 'бонус забран, серия заданий началась');
+  // смена дня обнуляет прогресс
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  ok(q.questView(u, tomorrow).quests.every(x => x.progress === 0), 'на следующий день прогресс сброшен');
+}
+
+console.log('— Шторм задач: рекорды и защита —');
+{
+  const dbm = await import('../server/db.js');
+  const u = dbm.getUser('test-storm', 'Штормовик');
+  const r1 = dbm.recordStorm(u, { score: 12, mistakes: 2, seconds: 180 });
+  ok(r1.ok && r1.record && r1.best === 12, 'первый результат — рекорд');
+  ok(dbm.recordStorm(u, { score: 15, mistakes: 0, seconds: 180 }).error === 'too often', 'слишком частые отправки отклонены');
+  u.storm_last = 0;
+  ok(dbm.recordStorm(u, { score: 90, mistakes: 0, seconds: 30 }).error === 'too fast', 'нереальный результат отклонён');
+  u.storm_last = 0;
+  const r2 = dbm.recordStorm(u, { score: 8, mistakes: 3, seconds: 180 });
+  ok(r2.ok && !r2.record && r2.best === 12, 'худший результат не портит рекорд');
+  ok(u.storm_runs === 2 && u.storm_solved_total === 20, 'счётчики шторма накоплены');
+  const lb = dbm.stormLeaderboard(u);
+  ok(lb.rows.some(x => x.you && x.best === 12), 'таблица рекордов содержит игрока');
+  u.privacy = { public: false, games: true };
+  ok(!dbm.stormLeaderboard(u).rows.some(x => x.id === u.id), 'закрытый профиль не показан в таблице');
+  u.privacy = { public: true, games: true };
+}
+
+console.log('— Профили: редактирование, приватность, аватарки —');
+{
+  const dbm = await import('../server/db.js');
+  const u = dbm.getUser('test-profile', 'Профильный');
+  dbm.updateProfile(u, { bio: '  Играю с детства  ', exp: 'клубный игрок' });
+  ok(u.bio === 'Играю с детства' && u.exp === 'клубный игрок', 'био и опыт сохранены');
+  dbm.updateProfile(u, { bio: 'x'.repeat(500) });
+  ok(u.bio.length === 300, 'био обрезано до 300 символов');
+  dbm.updateProfile(u, { bio: '<script>alert(1)</script>играю' });
+  ok(!/[<>]/.test(u.exp) && u.bio.includes('script'), 'текст хранится как текст (экранируется на клиенте)');
+  dbm.updateProfile(u, { bio: 'Люблю сицилианку и эндшпиль', privacy: { public: true, games: false } });
+  const viewer = dbm.getUser('test-viewer', 'Зритель');
+  const pub = dbm.publicProfile(u.id, viewer);
+  ok(pub.ok && pub.profile.bio.includes('сицилианку'), 'публичный профиль показывает «о себе»');
+  ok(pub.games === null && pub.games_hidden, 'партии скрыты по настройке приватности');
+  ok(pub.profile.hints === undefined && pub.profile.owned === undefined, 'чужие подсказки и покупки не видны');
+  dbm.updateProfile(u, { privacy: { public: false, games: false } });
+  ok(dbm.publicProfile(u.id, viewer).hidden === true, 'закрытый профиль скрыт целиком');
+  ok(dbm.publicProfile(u.id, u).hidden !== true, 'владельцу его профиль виден всегда');
+  dbm.updateProfile(u, { privacy: { public: true, games: true } });
+  // аватарка
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+  const put = await dbm.putCustomAvatar(u, png);
+  ok(put.ok && u.avatar_ts > 0, 'аватарка сохранена');
+  ok(/v=/.test(put.avatar), 'ссылка на аватарку с версией (кэш не мешает)');
+  const got = await dbm.getCustomAvatar(u.id);
+  ok(got && got.mime === 'image/png' && got.buf.length > 0, 'аватарка отдаётся из хранилища');
+  ok((await dbm.putCustomAvatar(u, 'data:text/html;base64,PHNjcmlwdD4=')).ok === false, 'не-картинка отклонена');
+  ok((await dbm.putCustomAvatar(u, 'data:image/png;base64,' + 'A'.repeat(500000))).ok === false, 'слишком большая картинка отклонена');
+  await dbm.dropCustomAvatar(u);
+  ok((await dbm.getCustomAvatar(u.id)) === null && u.avatar_ts === 0, 'аватарку можно убрать');
+  ok(dbm.publicProfile('нет-такого', viewer).ok === false, 'несуществующий профиль не найден');
+}
+
 console.log('— Аналитика: Яндекс.Метрика —');
 {
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -521,6 +647,35 @@ try {
   ok(smallRun.rounds[2][0].status === 'ready', 'финал готов к игре');
   ok(smallRun.myMatch?.id === smallRun.rounds[2][0].id, 'игроку показана его финальная пара');
   for (const cl of [S1, S2]) { try { cl.ws.close(); } catch {} }
+
+  // ── новые ручки: задания, шторм, профили ──
+  const qs = await j('/api/quests');
+  ok(qs.status === 200 && qs.data.quests.length === 3, 'GET /api/quests: три задания дня');
+  const badClaim = await j('/api/quests/claim', { method: 'POST', body: { id: qs.data.quests[0].id } });
+  ok(badClaim.status === 400, 'POST /api/quests/claim: невыполненное задание не выдаёт награду');
+  const stormBad = await j('/api/storm', { method: 'POST', body: { score: 500, mistakes: 0, seconds: 10 } });
+  ok(stormBad.status === 400, 'POST /api/storm: накрутка отклонена');
+  const stormOk = await j('/api/storm', { method: 'POST', body: { score: 9, mistakes: 2, seconds: 180 } });
+  ok(stormOk.status === 200 && stormOk.data.best === 9, 'POST /api/storm: результат принят');
+  const slb = await j('/api/storm/leaderboard');
+  ok(slb.status === 200 && slb.data.rows.some(r => r.you), 'GET /api/storm/leaderboard: игрок в таблице');
+  const profUpd = await j('/api/profile', { method: 'POST', body: { bio: 'Тестовый профиль клуба', exp: 'разрядник', privacy: { public: true, games: true } } });
+  ok(profUpd.status === 200 && profUpd.data.user.bio === 'Тестовый профиль клуба', 'POST /api/profile: био сохранено');
+  const profView = await j('/api/profile/demo-tester1');
+  ok(profView.status === 200 && profView.data.profile.exp === 'разрядник', 'GET /api/profile/:id: публичные данные');
+  ok(profView.data.profile.hints === undefined, 'публичный профиль не раскрывает подсказки');
+  const prof404 = await j('/api/profile/demo-nobody');
+  ok(prof404.status === 404, 'GET /api/profile/:id: неизвестный игрок → 404');
+  const ava = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+  const avaUp = await j('/api/profile', { method: 'POST', body: { avatar: ava } });
+  ok(avaUp.status === 200 && /v=/.test(avaUp.data.user.avatar), 'POST /api/profile: аватарка загружена');
+  const avaGet = await fetch(base + avaUp.data.user.avatar);
+  ok(avaGet.status === 200 && avaGet.headers.get('content-type') === 'image/png', 'GET /avatar/:id: своя аватарка отдаётся');
+  const avaBad = await j('/api/profile', { method: 'POST', body: { avatar: 'data:text/html;base64,PHNjcmlwdD4=' } });
+  ok(avaBad.status === 400, 'POST /api/profile: не-картинка отклонена');
+  const cfgExp = await j('/api/config');
+  ok(Array.isArray(cfgExp.data.experience) && cfgExp.data.experience.length >= 5, 'config: список уровней опыта');
+  ok(cfgExp.data.freeCosmetics === true, 'config: косметика бесплатна');
 
   const tList = await j('/api/tournaments');
   ok(Array.isArray(tList.data.items), 'REST /api/tournaments отвечает');

@@ -13,6 +13,9 @@ import { renderRating } from './rating.js';
 import { renderAchievementsGrid } from './achievements.js';
 import { openTourneyLobby, openTournament, renderTourneyBanner, closeTourneyConn } from './tourney.js';
 import { hit, goal } from './metrics.js';
+import { renderQuestsCard } from './quests.js';
+import { openProfile, editProfile } from './profile.js';
+import { startStorm, showStormBoard } from './storm.js';
 
 const MAIN_SCREENS = ['home', 'learn', 'puzzles', 'rating', 'store', 'profile'];
 let currentScreen = 'home';
@@ -57,6 +60,7 @@ const TIPS = [
 
 function renderHome() {
   const me = api.state.me;
+  renderQuestsCard($('#quests-card')).catch(() => {});
   const chip = $('#premium-chip');
   chip.innerHTML = '';
   if (api.isPremium()) chip.appendChild(el('span', 'premium-chip', '♛ Премиум'));
@@ -88,7 +92,7 @@ function renderHome() {
   const card = el('div', 'card daily-card');
   card.innerHTML = `<div class="big">${solvedToday
     ? '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--green)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>'
-    : '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"><path d="M5 4h6v3a2 2 0 1 0 2 0V4h6v6h-3a2 2 0 1 0 0 2h3v6h-6v-3a2 2 0 1 0-2 0v3H5v-6h3a2 2 0 1 0 0-2H5z"/></svg>'}</div><div class="grow"><h3 style="margin:0">Задача дня</h3><p class="muted">${p.theme} · бесплатно${st.count ? ` · стрик 🔥 ${st.count}` : ''}</p></div><div>→</div>`;
+    : '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"><path d="M5 4h6v3a2 2 0 1 0 2 0V4h6v6h-3a2 2 0 1 0 0 2h3v6h-6v-3a2 2 0 1 0-2 0v3H5v-6h3a2 2 0 1 0 0-2H5z"/></svg>'}</div><div class="grow"><h3 style="margin:0">Задача дня</h3><p class="muted">${p.theme} · бесплатно${st.count ? ` · стрик 🔥 ${st.count}` : ''}</p></div>`;
   card.onclick = () => { nav('puzzles'); startPuzzle(p, true); };
   dc.innerHTML = ''; dc.appendChild(card);
   $('#tip-card').innerHTML = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length];
@@ -153,6 +157,7 @@ async function renderProfile() {
       <div>
         <h3 style="margin:0">${esc(name)} ${api.isPremium() ? '<span class="badge gold">♛ Премиум</span>' : ''}</h3>
         <p class="muted">${inTelegram ? 'Telegram-аккаунт' : 'Демо-профиль (вне Telegram)'} · 💡 ${me?.hints ?? 0} · 📊 ${me?.analysis_credits ?? 0}</p>
+        <button class="btn sm primary" id="edit-profile">✏️ Редактировать профиль</button>
         ${!inTelegram ? '<button class="btn sm ghost" id="edit-name">✏️ Изменить имя</button>' : ''}
       </div>
     </div>
@@ -171,11 +176,20 @@ async function renderProfile() {
         <div><b>${me?.best_streak ?? 0}</b><span>рекорд</span></div>
       </div>
     </div>
+    <div class="user-figures" style="margin-top:12px">
+      <div><b>${me?.storm_best ?? 0}</b><span>⚡ рекорд</span></div>
+      <div><b>${me?.puzzles_solved ?? 0}</b><span>задач</span></div>
+      <div><b>${me?.lessons_done ?? 0}</b><span>уроков</span></div>
+      <div><b>${me?.quest_streak ?? 0}</b><span>🔥 заданий</span></div>
+    </div>
+    ${me?.bio ? `<div class="card user-bio-card">${esc(me.bio)}</div>` : '<p class="muted">Расскажи о себе — это увидят другие игроки в твоём профиле.</p>'}
     <div id="achievements" style="margin-top:14px"></div>
     <h3 style="margin-top:14px">Настройки</h3>
     <div id="settings"></div>
+    <button class="btn sm block" id="see-public" style="margin-top:12px">👁 Как мой профиль видят другие</button>
     <h3 style="margin-top:14px">История партий</h3>
     <div id="history"><div class="spinner"></div></div>`;
+  root.querySelector('#edit-profile')?.addEventListener('click', () => editProfile(() => renderProfile()));
   root.querySelector('#edit-name')?.addEventListener('click', () => {
     const m = modal(`<h3>Ваше имя</h3><input type="text" id="nm" maxlength="24" style="text-transform:none;letter-spacing:normal" value="${esc(store.get('demo_name', 'Гость'))}"><button class="btn primary block" id="nm-save" style="margin-top:10px">Сохранить</button>`);
     m.root.querySelector('#nm-save').onclick = async () => {
@@ -196,6 +210,7 @@ async function renderProfile() {
     row.appendChild(sw);
     sBox.appendChild(row);
   }
+  root.querySelector('#see-public').onclick = () => openProfile(api.myId(), { self: true });
   // достижения
   renderAchievementsGrid(root.querySelector('#achievements'), me);
   // история
@@ -285,6 +300,7 @@ async function boot() {
   const hashTab = location.hash.match(/tab=([a-z]+)/)?.[1];
   const tabParam = ['home', 'learn', 'puzzles', 'rating', 'store', 'profile'].includes(startParam) ? startParam : hashTab;
   if (startParam === 'tourney' || hashTab === 'tourney') { openTourneyLobby(); return; }
+  if (startParam === 'storm' || hashTab === 'storm') { startStorm(); return; }
   if (tourCode) {
     openTournament(tourCode.toUpperCase(), true);
   } else if (joinCode) {

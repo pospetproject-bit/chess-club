@@ -287,8 +287,8 @@ export class RoomManager {
       fen: c.fen(), turn: c.turn(), moves: room.moves, lastMove: room.lastMove,
       check: c.inCheck(), clocks, tc: room.tcName, rated: room.rated,
       players: {
-        w: room.players.w && { name: room.players.w.name, avatar: avatarUrl(room.players.w.id), online: !!room.players.w.ws },
-        b: room.players.b && { name: room.players.b.name, avatar: avatarUrl(room.players.b.id), online: !!room.players.b.ws },
+        w: room.players.w && { id: room.players.w.id, name: room.players.w.name, avatar: avatarUrl(room.players.w.id), online: !!room.players.w.ws },
+        b: room.players.b && { id: room.players.b.id, name: room.players.b.name, avatar: avatarUrl(room.players.b.id), online: !!room.players.b.ws },
       },
       result: room.result, reason: room.resultReason, meta: room.meta || null,
       drawOffer: room.drawOffer, rematch: [...room.rematch],

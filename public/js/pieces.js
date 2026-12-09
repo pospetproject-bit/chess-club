@@ -158,13 +158,119 @@ const CRYSTAL = {
     <path d="M28 66 L50 66 L48 80 L24 80 Z" fill="${p.facet}" opacity=".16"/>`,
 };
 
-const FAMILIES = { classic: SHAPES, neon: SHAPES, ivory: IVORY, crystal: CRYSTAL };
 
+// ── Минимализм: простые цельные силуэты, современная подача ──
+const MINIMAL = {
+  p: p => `
+    <circle cx="50" cy="34" r="12" fill="${p.f}"/>
+    <path d="M40 46 h20 l6 22 h-32 z" fill="${p.f}"/>
+    <rect x="28" y="70" width="44" height="9" rx="4.5" fill="${p.f}"/>`,
+  r: p => `
+    <path d="M30 18 h8 v6 h8 v-6 h8 v6 h8 v-6 h8 v18 h-40 z" fill="${p.f}"/>
+    <rect x="38" y="36" width="24" height="30" fill="${p.f}"/>
+    <rect x="28" y="68" width="44" height="11" rx="4" fill="${p.f}"/>`,
+  n: p => `
+    <path d="M34 79 h34 c0-10-2-16-6-22 6-8 8-16 6-24 -2-9-9-15-18-16 l-2-6 -5 6 -8 1 3 7 c-6 5-9 12-9 19 l-6 10 8 3 5-6 6 2 c-1 7-5 12-8 16 z" fill="${p.f}"/>
+    <circle cx="45" cy="31" r="2.6" fill="${p.d}"/>`,
+  b: p => `
+    <circle cx="50" cy="16" r="5" fill="${p.f}"/>
+    <path d="M50 22 C62 32 66 42 62 50 C58 58 42 58 38 50 C34 42 38 32 50 22 Z" fill="${p.f}"/>
+    <rect x="36" y="58" width="28" height="7" rx="3" fill="${p.f}"/>
+    <rect x="28" y="68" width="44" height="11" rx="4" fill="${p.f}"/>`,
+  q: p => `
+    <path d="M28 44 L24 22 L38 34 L50 16 L62 34 L76 22 L72 44 Z" fill="${p.f}"/>
+    <circle cx="24" cy="19" r="5" fill="${p.f}"/><circle cx="50" cy="13" r="5" fill="${p.f}"/><circle cx="76" cy="19" r="5" fill="${p.f}"/>
+    <path d="M32 48 h36 l-4 18 h-28 z" fill="${p.f}"/>
+    <rect x="28" y="68" width="44" height="11" rx="4" fill="${p.f}"/>`,
+  k: p => `
+    <path d="M46 8 h8 v8 h8 v8 h-8 v8 h-8 v-8 h-8 v-8 h8 z" fill="${p.f}"/>
+    <path d="M34 44 C38 34 44 30 50 30 C56 30 62 34 66 44 L62 66 H38 Z" fill="${p.f}"/>
+    <rect x="28" y="68" width="44" height="11" rx="4" fill="${p.f}"/>`,
+};
+
+// ── Дерево: точёные деревянные фигуры, тёплые кольца ─────────
+const WOOD = {
+  p: p => `
+    <circle cx="50" cy="27" r="12" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>
+    <path d="M38 40 h24 v5 h-24 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.2"/>
+    <path d="M42 45 C39 55 35 62 31 68 h38 C65 62 61 55 58 45 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M40 57 h20" stroke="${p.line}" stroke-width="1.5" opacity=".5"/>
+    <ellipse cx="50" cy="74" rx="25" ry="7" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+  r: p => `
+    <path d="M28 16 h9 v7 h8 v-7 h10 v7 h8 v-7 h9 v19 h-44 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M36 35 h28 l-2 30 h-24 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M39 45 h22 M39 55 h22" stroke="${p.line}" stroke-width="1.5" opacity=".5"/>
+    <ellipse cx="50" cy="72" rx="27" ry="8" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+  n: p => `
+    <path d="M32 70 c0-8 3-13 8-18 -3-3-5-7-5-12 l-6 8 -6-4 7-12 c4-8 11-13 19-14 l1-7 6 6 c11 2 18 11 19 23 1 12-3 21-9 30 z"
+      fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <circle cx="47" cy="28" r="2.6" fill="${p.d}"/>
+    <path d="M58 24 c5 6 7 14 6 22" stroke="${p.line}" stroke-width="1.8" fill="none" opacity=".6"/>
+    <ellipse cx="50" cy="74" rx="26" ry="7.5" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+  b: p => `
+    <circle cx="50" cy="14" r="5" fill="${p.f}" stroke="${p.s}" stroke-width="2.4"/>
+    <path d="M50 20 C63 30 67 41 63 49 C59 57 41 57 37 49 C33 41 37 30 50 20 Z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M50 30 L58 42" stroke="${p.line}" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M37 57 h26 v6 h-26 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.4"/>
+    <ellipse cx="50" cy="72" rx="26" ry="8" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+  q: p => `
+    <path d="M28 46 L23 22 L38 34 L50 14 L62 34 L77 22 L72 46 Z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <circle cx="23" cy="19" r="4.5" fill="${p.f}" stroke="${p.s}" stroke-width="2.2"/>
+    <circle cx="50" cy="11" r="4.5" fill="${p.f}" stroke="${p.s}" stroke-width="2.2"/>
+    <circle cx="77" cy="19" r="4.5" fill="${p.f}" stroke="${p.s}" stroke-width="2.2"/>
+    <path d="M32 46 h36 l-3 20 h-30 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M36 56 h28" stroke="${p.line}" stroke-width="1.5" opacity=".5"/>
+    <ellipse cx="50" cy="73" rx="27" ry="8" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+  k: p => `
+    <path d="M46 6 h8 v8 h8 v8 h-8 v8 h-8 v-8 h-8 v-8 h8 z" fill="${p.f}" stroke="${p.s}" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M33 44 C37 33 43 29 50 29 C57 29 63 33 67 44 L63 66 H37 Z" fill="${p.f}" stroke="${p.s}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M39 50 h22 M39 58 h22" stroke="${p.line}" stroke-width="1.5" opacity=".5"/>
+    <ellipse cx="50" cy="73" rx="27" ry="8" fill="${p.f}" stroke="${p.s}" stroke-width="2.6"/>`,
+};
+
+// ── Контур: только линия, воздушный «чертёжный» набор ────────
+const OUTLINE = {
+  p: p => `
+    <circle cx="50" cy="30" r="11" fill="none" stroke="${p.s}" stroke-width="4.5"/>
+    <path d="M41 42 h18 l7 25 h-32 z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+  r: p => `
+    <path d="M30 18 h9 v7 h7 v-7 h8 v7 h7 v-7 h9 v17 h-40 z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M38 35 h24 l2 31 h-28 z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+  n: p => `
+    <path d="M34 70 c0-8 3-13 8-18 -4-3-6-8-5-13 l-7 9 -6-4 8-13 c4-7 11-12 19-13 l1-7 6 7 c11 3 17 12 17 24 0 11-4 20-9 28 z"
+      fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <circle cx="46" cy="30" r="2.4" fill="${p.s}"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+  b: p => `
+    <circle cx="50" cy="15" r="4.5" fill="none" stroke="${p.s}" stroke-width="4"/>
+    <path d="M50 22 C62 32 65 42 61 49 C57 56 43 56 39 49 C35 42 38 32 50 22 Z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M50 32 L57 43" stroke="${p.s}" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M37 60 h26" stroke="${p.s}" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+  q: p => `
+    <path d="M29 46 L25 24 L38 34 L50 17 L62 34 L75 24 L71 46 Z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <circle cx="25" cy="20" r="3.6" fill="${p.s}"/><circle cx="50" cy="13" r="3.6" fill="${p.s}"/><circle cx="75" cy="20" r="3.6" fill="${p.s}"/>
+    <path d="M33 50 h34 l-3 16 h-28 z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+  k: p => `
+    <path d="M50 8 v20 M40 18 h20" stroke="${p.s}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M34 46 C38 35 44 31 50 31 C56 31 62 35 66 46 L62 66 H38 Z" fill="none" stroke="${p.s}" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M28 74 h44" stroke="${p.s}" stroke-width="5.5" stroke-linecap="round"/>`,
+};
+
+const FAMILIES = { classic: SHAPES, neon: SHAPES, ivory: IVORY, crystal: CRYSTAL, minimal: MINIMAL, wood: WOOD, outline: OUTLINE };
+
+// Все наборы бесплатны — визуал больше не продаётся.
 export const PIECE_SETS = [
-  { id: 'classic', name: 'Классика', free: true },
-  { id: 'ivory', name: 'Слоновая кость', free: false },
-  { id: 'neon', name: 'Неон', free: false },
-  { id: 'crystal', name: 'Хрусталь', free: false },
+  { id: 'classic', name: 'Классика', free: true, desc: 'Плоская геометрия, тёплая кость' },
+  { id: 'minimal', name: 'Минимализм', free: true, desc: 'Цельные силуэты без лишних деталей' },
+  { id: 'outline', name: 'Контур', free: true, desc: 'Воздушный чертёжный набор — только линия' },
+  { id: 'wood', name: 'Дерево', free: true, desc: 'Точёные фигуры: клён против ореха' },
+  { id: 'ivory', name: 'Слоновая кость', free: true, desc: 'Резная классика Staunton' },
+  { id: 'neon', name: 'Неон', free: true, desc: 'Киберпанк со светящимся контуром' },
+  { id: 'crystal', name: 'Хрусталь', free: true, desc: 'Гранёные полупрозрачные самоцветы' },
 ];
 
 function palette(set, color) {
@@ -175,6 +281,20 @@ function palette(set, color) {
     case 'neon': {
       const stroke = color === 'w' ? '#3ee7ff' : '#ff5fd9';
       return { f: color === 'w' ? '#0e1a2f' : '#20102b', s: stroke, d: stroke, line: stroke, facet: '#fff', glow: stroke, defs: '' };
+    }
+    case 'minimal':
+      return color === 'w'
+        ? { f: '#f2ece0', s: '#2b2f3a', d: '#8d8577', line: '#8d8577', facet: '#fff', glow: null, shadow: true, defs: '' }
+        : { f: '#3a4152', s: '#12151d', d: '#aab3c6', line: '#aab3c6', facet: '#fff', glow: null, shadow: true, defs: '' };
+    case 'outline':
+      return color === 'w'
+        ? { f: 'none', s: '#fdf7ea', d: '#fdf7ea', line: '#fdf7ea', facet: '#fff', glow: 'rgba(255,245,220,.55)', defs: '' }
+        : { f: 'none', s: '#2a2f3d', d: '#2a2f3d', line: '#2a2f3d', facet: '#fff', glow: 'rgba(140,160,200,.5)', defs: '' };
+    case 'wood': {
+      const stops = color === 'w' ? [[0, '#f7dfb4'], [0.5, '#e6c68d'], [1, '#c69a5f']] : [[0, '#8a5a34'], [0.5, '#6b4224'], [1, '#3f2615']];
+      const stroke = color === 'w' ? '#8a6231' : '#20120a';
+      return { f: `url(#${id})`, s: stroke, d: color === 'w' ? '#7a5326' : '#e2bd8c',
+        line: color === 'w' ? '#a97c42' : '#a9773f', facet: '#fff', glow: null, shadow: true, defs: grad(stops) };
     }
     case 'ivory': {
       const stops = color === 'w' ? [[0, '#fdf6e6'], [0.55, '#f0e2c2'], [1, '#d8c197']] : [[0, '#7a5c3e'], [0.55, '#543c27'], [1, '#2e2015']];

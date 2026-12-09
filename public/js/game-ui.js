@@ -56,16 +56,23 @@ export function renderGameShell(root, { title, onBack, controls = [], chat = fal
   return refs;
 }
 
-export function setPlayerBar(bar, { name, avatar, avatarUrl = null, captured = [], matDiff = 0, clock = null, isTurn = false, pieceSet = 'classic', capturedColor = 'b', thinking = false }) {
+export function setPlayerBar(bar, { name, avatar, avatarUrl = null, captured = [], matDiff = 0, clock = null, isTurn = false, pieceSet = 'classic', capturedColor = 'b', thinking = false, userId = null }) {
   bar.classList.toggle('turn', isTurn);
   const capHtml = captured.map(t => pieceSVG(t, capturedColor, pieceSet)).join('');
   bar.innerHTML = `
-    <div class="avatar">${avatarUrl ? `<img class="ava-img" src="${esc(avatarUrl)}" alt="" onerror="this.remove()">` : ''}${avatar || ''}</div>
+    <div class="avatar${userId ? ' clickable' : ''}" data-user>${avatarUrl ? `<img class="ava-img" src="${esc(avatarUrl)}" alt="" onerror="this.remove()">` : ''}${avatar || ''}</div>
     <div style="min-width:0">
-      <div class="pname">${esc(name)}${thinking ? ' <span class="thinking">думает…</span>' : ''}</div>
+      <div class="pname${userId ? ' clickable' : ''}" data-user>${esc(name)}${thinking ? ' <span class="thinking">думает…</span>' : ''}</div>
       <div class="captured">${capHtml}${matDiff > 0 ? `<span class="matdiff">+${matDiff}</span>` : ''}</div>
     </div>
     ${clock !== null ? `<div class="clock${clock < 30000 ? ' low' : ''}">${fmtClock(clock)}</div>` : ''}`;
+  // тап по имени/аватару соперника открывает его профиль клуба
+  if (userId) {
+    bar.querySelectorAll('[data-user]').forEach(n => n.onclick = async () => {
+      const { openProfile } = await import('./profile.js');
+      openProfile(userId);
+    });
+  }
 }
 
 export function setMoveList(movelist, sans, currentIdx = null) {
