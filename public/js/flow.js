@@ -5,7 +5,7 @@ import { inTelegram, showInterstitial } from './tg.js';
 import { goal } from './metrics.js';
 import { badgeSVG } from './achievements.js';
 
-const AD_INTERVAL = 2;
+const AD_INTERVAL = 1;
 const AD_GAME_COUNT = 'games_since_ad';
 
 export function recordCompletedGame(mode) {

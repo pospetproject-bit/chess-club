@@ -52,28 +52,24 @@ try {
   };
   const requests = () => page.evaluate(() => window.adRequests);
 
-  await resign();
-  assert.equal(await requests(), 0, 'No ad covers game 1 result');
-  await rematch();
-  assert.equal(await requests(), 0, 'No ad after game 1');
-  await resign();
-  assert.equal(await requests(), 0, 'No ad covers game 2 result');
-  await rematch();
-  assert.equal(await requests(), 1, 'Exactly one request between games 2 and 3, despite no fill');
-  await resign();
-  await rematch();
-  assert.equal(await requests(), 1, 'No immediate retry after game 3');
+  for (let game = 1; game <= 3; game++) {
+    await resign();
+    assert.equal(await requests(), game - 1, 'No ad covers the result of game ' + game);
+    await rematch();
+    assert.equal(await requests(), game, 'One request after game ' + game + ' and rematch starts despite no fill');
+  }
   const goals = await page.evaluate(() => window.adGoals.filter(a => a[1] === 'reachGoal'));
   assert.equal(goals.filter(a => a[2] === 'ad_eligible_game_complete').length, 3);
-  assert.equal(goals.filter(a => a[2] === 'ad_interstitial_request').length, 1);
-  assert.equal(goals.find(a => a[2] === 'ad_interstitial_result')?.[3]?.outcome, 'no_fill');
+  assert.equal(goals.filter(a => a[2] === 'ad_interstitial_request').length, 3);
+  assert.deepEqual(goals.filter(a => a[2] === 'ad_interstitial_result').map(a => a[3]?.outcome),
+    ['no_fill', 'no_fill', 'no_fill']);
 
   await resign();
   await page.evaluate(async () => { (await import('/js/api.js')).state.me.premium = true; });
   await rematch();
-  assert.equal(await requests(), 1, 'Premium bypasses an already due ad');
+  assert.equal(await requests(), 3, 'Premium bypasses an already due ad');
   assert.deepEqual(errors, []);
-  console.log('Ads E2E: real rematch clicks, one request after two games, no-fill continuation, premium bypass, and goals verified.');
+  console.log('Ads E2E: real rematch clicks, one request after each game, no-fill continuation, premium bypass, and goals verified.');
 } finally {
   await browser.close();
 }
