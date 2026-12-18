@@ -61,6 +61,22 @@ export function copyText(text) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
   return Promise.resolve(fallbackCopy(text));
 }
+export async function copyInviteLink(link) {
+  if (await copyText(link)) {
+    toast('Ссылка скопирована', 'ok');
+    return;
+  }
+  const m = modal(`<h3>Ссылка для приглашения</h3>
+    <p class="muted">Не удалось скопировать автоматически. Скопируйте ссылку из поля ниже.</p>
+    <textarea rows="3" readonly aria-label="Ссылка для приглашения" data-invite-link></textarea>
+    <button class="btn block" type="button" style="margin-top:12px" data-invite-done>Готово</button>`);
+  const field = m.root.querySelector('[data-invite-link]');
+  field.value = link;
+  field.focus();
+  field.select();
+  m.root.querySelector('[data-invite-done]').onclick = m.close;
+}
+
 function fallbackCopy(text) {
   const ta = document.createElement('textarea');
   ta.value = text; document.body.appendChild(ta); ta.select();

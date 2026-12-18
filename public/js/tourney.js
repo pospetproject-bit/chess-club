@@ -1,7 +1,7 @@
 // Турниры: лобби (создать/войти/мои турниры) и живая сетка на выбывание.
 import { Conn, joinRoomByCode } from './game-friend.js';
 import { api, state as apiState, myId, myName } from './api.js';
-import { el, esc, toast, copyText, confirmModal } from './util.js';
+import { el, esc, toast, copyInviteLink, confirmModal } from './util.js';
 import { tourLink, shareTour, haptic } from './tg.js';
 import { sound } from './sound.js';
 
@@ -232,7 +232,7 @@ function renderTournament(t) {
   root.innerHTML = html;
   root.querySelector('#t-back').onclick = () => openTourneyLobby();
   root.querySelector('#t-share')?.addEventListener('click', () => shareTour(t.id, t.name, apiState.config));
-  root.querySelector('#t-copy')?.addEventListener('click', async () => { await copyText(link); toast('Ссылка скопирована', 'ok'); });
+  root.querySelector('#t-copy')?.addEventListener('click', () => copyInviteLink(link));
   root.querySelector('#t-start')?.addEventListener('click', () => { sound.click(); conn?.send({ t: 't_start', id: t.id, userId: myId(), name: myName() }); });
   root.querySelector('#t-play')?.addEventListener('click', () => { sound.click(); conn?.send({ t: 't_play', id: t.id, userId: myId(), name: myName() }); });
   root.querySelector('#t-leave')?.addEventListener('click', async () => {

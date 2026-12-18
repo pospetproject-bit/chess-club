@@ -352,6 +352,27 @@ await page.click('#create-btn');
 await page.waitForSelector('.room-code', { timeout: 8000 });
 const code = (await text(page, '.room-code')).trim();
 ok(code.length === 5, 'комната создана, код ' + code);
+await page.evaluate(() => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async link => { window.__copiedInvite = link; }
+  } });
+});
+await page.click('#w-copy');
+await page.waitForFunction(() => window.__copiedInvite && document.querySelector('.toast.ok')?.textContent === 'Ссылка скопирована');
+ok((await page.evaluate(() => window.__copiedInvite)).endsWith('#join=' + code), 'копируется ссылка именно на созданную комнату');
+await page.evaluate(() => {
+  document.querySelectorAll('.toast.ok').forEach(n => { n.dataset.beforeCopyFailure = ''; });
+  navigator.clipboard.writeText = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
+  document.execCommand = () => false;
+});
+await page.click('#w-copy');
+await page.waitForSelector('[data-invite-link]', { visible: true });
+ok(await page.$eval('[data-invite-link]', (n, c) =>
+  n.readOnly && n.value.endsWith('#join=' + c) && n.selectionStart === 0 && n.selectionEnd === n.value.length, code),
+  'при отказе ссылка на комнату доступна для ручного копирования и выделена');
+ok(!await page.$('.toast.ok:not([data-before-copy-failure])'), 'при отказе нет нового сообщения об успешном копировании');
+await page.click('[data-invite-done]');
+
 const ctx2 = await browser.createBrowserContext(); // отдельный профиль = другой игрок
 const page2 = await ctx2.newPage();
 await page2.setViewport({ width: 420, height: 860 });
@@ -471,6 +492,13 @@ const tcode = await text(page, '.tour-code.big');
 ok(/^T[A-Z0-9]{4}$/.test(tcode), 'турнир создан, код показан: ' + tcode);
 ok((await page.$$('.tp-row')).length === 8, 'список участников на 8 мест');
 ok(await visible(page, '#t-share'), 'кнопка приглашения друзей');
+await page.click('#t-copy');
+await page.waitForSelector('[data-invite-link]', { visible: true });
+ok(await page.$eval('[data-invite-link]', (n, c) => n.value.endsWith('#tour=' + c), tcode),
+  'при отказе ссылка на нужный турнир доступна для ручного копирования');
+await page.click('[data-invite-done]');
+await page.evaluate(() => { delete navigator.clipboard; delete document.execCommand; });
+
 // второй игрок заходит по коду в отдельном контексте
 const tctx = await browser.createBrowserContext();
 const tp2 = await tctx.newPage();

@@ -4,7 +4,7 @@ import { Chess } from '../vendor/chess.js';
 import { BoardView } from './board.js';
 import { renderGameShell, setPlayerBar, setMoveList, capturedFromFen, kingSquare } from './game-ui.js';
 import { sound } from './sound.js';
-import { store, toast, modal, confirmModal, el, esc, fmtClock, copyText } from './util.js';
+import { store, toast, modal, confirmModal, el, esc, fmtClock, copyInviteLink } from './util.js';
 import { state as apiState, api, myId, myName, refreshMe } from './api.js';
 import { haptic, shareInvite, inviteLink, initData } from './tg.js';
 import { recordCompletedGame, gameResultModal } from './flow.js';
@@ -174,7 +174,7 @@ function createRoom({ color, tc, rated = true }) {
       </div>`;
     root.querySelector('#w-back').onclick = () => { conn.close(); openFriendLobby(); };
     root.querySelector('#w-share').onclick = () => shareInvite(code, apiState.config);
-    root.querySelector('#w-copy').onclick = async () => { await copyText(link); toast('Ссылка скопирована', 'ok'); };
+    root.querySelector('#w-copy').onclick = () => copyInviteLink(link);
   }
 }
 
