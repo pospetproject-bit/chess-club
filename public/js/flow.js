@@ -1,17 +1,25 @@
 // Общие флоу: реклама между партиями, модалка результата (рейтинг + ачивки).
 import { store, modal, el, esc } from './util.js';
 import { noAds } from './api.js';
-import { showInterstitial } from './tg.js';
+import { inTelegram, showInterstitial } from './tg.js';
+import { goal } from './metrics.js';
 import { badgeSVG } from './achievements.js';
 
-// Межстраничная реклама после каждой 2-й завершённой партии (если не куплено «Без рекламы»)
-export async function maybeShowAd() {
-  if (noAds()) return;
-  const n = (store.get('games_since_ad', 0) || 0) + 1;
-  if (n >= 2) {
-    store.set('games_since_ad', 0);
-    try { await showInterstitial(); } catch {}
-  } else store.set('games_since_ad', n);
+const AD_INTERVAL = 2;
+const AD_GAME_COUNT = 'games_since_ad';
+
+export function recordCompletedGame(mode) {
+  if (!inTelegram || noAds()) return;
+  const n = Math.min(AD_INTERVAL, (Number(store.get(AD_GAME_COUNT, 0)) || 0) + 1);
+  store.set(AD_GAME_COUNT, n);
+  goal('ad_eligible_game_complete', { mode });
+}
+
+async function maybeShowAd() {
+  if (!inTelegram || noAds() || store.get(AD_GAME_COUNT, 0) < AD_INTERVAL) return;
+  // Погашаем попытку до ожидания SDK, чтобы не показать дважды.
+  store.set(AD_GAME_COUNT, 0);
+  try { await showInterstitial(); } catch { /* Игрок продолжает и при ошибке рекламы. */ }
 }
 
 export function gameResultModal({ emoji, title, sub, buttons = [], ratingDelta = null, achievements = [] }) {
@@ -32,9 +40,16 @@ export function gameResultModal({ emoji, title, sub, buttons = [], ratingDelta =
     <div id="result-buttons" style="display:flex;flex-direction:column;gap:8px"></div>
   `);
   const box = m.root.querySelector('#result-buttons');
+  let leaving = false;
   for (const b of buttons) {
     const btn = el('button', 'btn block ' + (b.cls || ''), b.label);
-    btn.onclick = async () => { m.close(); await b.onClick?.(); };
+    btn.onclick = async () => {
+      if (leaving) return;
+      leaving = true;
+      m.close();
+      await maybeShowAd();
+      await b.onClick?.();
+    };
     box.appendChild(btn);
   }
   return m;

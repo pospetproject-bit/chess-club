@@ -7,7 +7,7 @@ import { sound } from './sound.js';
 import { store, toast, modal, confirmModal, el, esc, fmtClock } from './util.js';
 import { state, has, isPremium, api, purchase, myName, refreshMe, priceOf } from './api.js';
 import { haptic, showRewarded } from './tg.js';
-import { maybeShowAd, gameResultModal } from './flow.js';
+import { recordCompletedGame, gameResultModal } from './flow.js';
 
 export const BOT_LEVELS = {
   easy: { name: 'Новичок Бобик', avatar: '🐣', sub: 'лёгкий · зевает фигуры' },
@@ -207,7 +207,9 @@ class BotGame {
   }
 
   async finish(result, reason) {
+    if (this.over) return;
     this.over = true; clearInterval(this.clockTimer); this.update();
+    recordCompletedGame('bot');
     const win = result === this.color, draw = result === 'draw';
     sound.end(win); haptic(win ? 'success' : draw ? 'warning' : 'error');
     let ratingDelta = null, fresh = [];
@@ -223,9 +225,9 @@ class BotGame {
     gameResultModal({
       emoji, title, sub: `${BOT_LEVELS[this.level].name} · ${reason}`, ratingDelta, achievements: fresh,
       buttons: [
-        { label: '📊 Разбор партии', cls: 'primary', onClick: async () => { await maybeShowAd(); const { openAnalysisFlow } = await import('./analysis.js'); openAnalysisFlow({ pgn: this.chess.pgn(), gameId: this.gameServerId, playerColor: this.color, title: 'Разбор партии с ботом', free: true }); } },
+        { label: '📊 Разбор партии', cls: 'primary', onClick: async () => { const { openAnalysisFlow } = await import('./analysis.js'); openAnalysisFlow({ pgn: this.chess.pgn(), gameId: this.gameServerId, playerColor: this.color, title: 'Разбор партии с ботом', free: true }); } },
         { label: '🔄 Реванш', cls: 'green', onClick: () => startBotGame({ level: this.level, color: this.color === 'w' ? 'b' : 'w', tc: this.tcName, rated: this.rated }) },
-        { label: '🏠 На главную', onClick: async () => { await maybeShowAd(); const { nav } = await import('./main.js'); nav('home'); } },
+        { label: '🏠 На главную', onClick: async () => { const { nav } = await import('./main.js'); nav('home'); } },
       ],
     });
   }

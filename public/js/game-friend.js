@@ -7,7 +7,7 @@ import { sound } from './sound.js';
 import { store, toast, modal, confirmModal, el, esc, fmtClock, copyText } from './util.js';
 import { state as apiState, api, myId, myName, refreshMe } from './api.js';
 import { haptic, shareInvite, inviteLink, initData } from './tg.js';
-import { maybeShowAd, gameResultModal } from './flow.js';
+import { recordCompletedGame, gameResultModal } from './flow.js';
 
 const REASONS = { checkmate: 'мат', resign: 'сдача', timeout: 'время', agreement: 'соглашение', stalemate: 'пат', material: 'недостаточно материала', repetition: 'повторение', fifty: 'правило 50 ходов', abandon: 'соперник покинул партию' };
 const TC_OPTIONS = [['none', 'Без часов'], ['3+2', '3 мин + 2 с'], ['5+0', '5 мин'], ['10+0', '10 мин']];
@@ -373,6 +373,7 @@ class FriendGame {
   async showResult() {
     this.resultShown = true;
     const st = this.st;
+    recordCompletedGame(st.meta?.tournament ? 'tournament' : 'friend');
     const win = st.result === this.you, draw = st.result === 'draw';
     sound.end(win); haptic(win ? 'success' : draw ? 'warning' : 'error');
     const emoji = win ? '🏆' : draw ? '🤝' : '😔';
@@ -398,7 +399,6 @@ class FriendGame {
       buttons: [
         tour ? backToTour : { label: '🔄 Реванш (смена цвета)', cls: 'green', onClick: () => { this.conn.send({ t: 'rematch' }); toast('Предложение реванша отправлено'); } },
         { label: '📊 Разбор партии', cls: 'primary', onClick: async () => {
-          await maybeShowAd();
           const { openAnalysisFlow } = await import('./analysis.js');
           let gameId = null;
           try {
@@ -408,7 +408,7 @@ class FriendGame {
           } catch {}
           openAnalysisFlow({ pgn: pgnSans, gameId, playerColor: this.you, title: 'Разбор партии с другом' });
         } },
-        { label: '🏠 На главную', onClick: async () => { await maybeShowAd(); this.conn.close(); window.__cc_nav('home'); } },
+        { label: '🏠 На главную', onClick: async () => { this.conn.close(); window.__cc_nav('home'); } },
       ],
     });
   }
@@ -488,6 +488,7 @@ export function startLocalGame() {
   async function finish(result, reason) {
     if (over) return;
     over = true; refresh();
+    recordCompletedGame('local');
     sound.end(true);
     try { await api.saveGame({ mode: 'local', result, player_color: 'w', pgn: chess.pgn() }); } catch {}
     gameResultModal({
@@ -496,7 +497,7 @@ export function startLocalGame() {
       sub: reason,
       buttons: [
         { label: '🔄 Новая партия', cls: 'green', onClick: () => startLocalGame() },
-        { label: '🏠 На главную', onClick: async () => { await maybeShowAd(); window.__cc_nav('home'); } },
+        { label: '🏠 На главную', onClick: async () => { window.__cc_nav('home'); } },
       ],
     });
   }

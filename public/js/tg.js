@@ -1,6 +1,7 @@
 // Мост к Telegram WebApp: initData, хаптики, инвойсы Stars, реклама Adsgram, шаринг.
 import { toast, modal, sleep } from './util.js';
 import { adOutcome } from './ads-result.js';
+import { goal } from './metrics.js';
 
 const tg = window.Telegram?.WebApp || null;
 export const inTelegram = !!(tg && tg.initData);
@@ -111,17 +112,30 @@ async function demoAd(kind, seconds = 3) {
 }
 
 export async function showInterstitial() {
-  if (!inTelegram) return demoAd('interstitial', 3);
-  if (adBusy || !adsgramIds.interstitial) return false;
+  if (!inTelegram) return false;
+  const skipped = adBusy ? 'busy' : !adsgramIds.interstitial ? 'not_configured' :
+    sdkState !== 'ready' || !adsControllers.interstitial ? 'sdk_unavailable' : null;
+  if (skipped) {
+    // Без ожидания повторной загрузки SDK, чтобы не задерживать реванш.
+    goal('ad_interstitial_skipped', { reason: skipped });
+    if (skipped === 'sdk_unavailable' && sdkState === 'failed' && sdkAttempts < 2) {
+      adsReady = loadAdsSdk();
+    }
+    return false;
+  }
   adBusy = true;
   try {
-    if (!(await ensureAds()) || !adsControllers.interstitial) { logAd('interstitial: SDK не готов'); return false; }
     let r;
+    goal('ad_interstitial_request');
     try { r = await adsControllers.interstitial.show(); } catch (e) { r = e; }
     const o = adOutcome(r);
     lastAdResult = o.raw;
     logAd('interstitial', lastAdResult);
     if (!o.ok) lastAdError = 'interstitial: ' + (lastAdResult?.description || '');
+    const description = String(r?.description || r?.message || (typeof r === 'string' ? r : ''));
+    const outcome = o.ok ? 'closed_or_completed' :
+      /no banner|no ads available|нет доступной рекламы/i.test(description) ? 'no_fill' : 'other_failure';
+    goal('ad_interstitial_result', { outcome });
     return o.ok;
   } finally { adBusy = false; }
 }
