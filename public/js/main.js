@@ -7,9 +7,10 @@ import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bo
 import { openFriendLobby, startLocalGame, leaveActiveRoom, pendingFriendSession, resumeFriendSession } from './game-friend.js';
 import { renderLearn } from './lessons.js?v=visual-3';
 import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js';
-import { renderStore } from './store.js?v=visual-3';
+import { renderStore } from './store.js?v=rank-4';
+import { renderAppearance } from './appearance.js?v=rank-4';
 import { openAnalysisFlow } from './analysis.js';
-import { renderRating } from './rating.js';
+import { renderRating } from './rating.js?v=rank-4';
 import { renderAchievementsGrid } from './achievements.js';
 import { openTourneyLobby, openTournament, renderTourneyBanner, closeTourneyConn } from './tourney.js';
 import { hit, goal } from './metrics.js';
@@ -37,7 +38,12 @@ export function nav(tab) {
   if (tab === 'home') renderHome();
   if (tab === 'learn') renderLearn();
   if (tab === 'puzzles') renderPuzzles();
-  if (tab === 'store') renderStore();
+  if (tab === 'store') renderStore(() => nav('appearance'));
+  if (tab === 'appearance') {
+    renderAppearance($('#appearance-content'));
+    $('#appearance-back').onclick = () => nav('profile');
+    backButton(true, () => nav('profile'));
+  }
   if (tab === 'rating') renderRating();
   if (tab === 'profile') renderProfile();
   show(tab);
@@ -199,6 +205,7 @@ async function renderProfile() {
     <div id="achievements" style="margin-top:14px"></div>
     <h3 style="margin-top:14px">Настройки</h3>
     <div id="settings"></div>
+    <button type="button" class="btn block" id="open-appearance" style="margin-top:12px">♞ Оформление: доски и фигуры →</button>
     <button class="btn sm block" id="see-public" style="margin-top:12px">👁 Как мой профиль видят другие</button>
     <h3 style="margin-top:14px">История партий</h3>
     <div id="history"><div class="spinner"></div></div>`;
@@ -223,6 +230,7 @@ async function renderProfile() {
     row.appendChild(sw);
     sBox.appendChild(row);
   }
+  root.querySelector('#open-appearance').onclick = () => nav('appearance');
   root.querySelector('#see-public').onclick = () => openProfile(api.myId(), { self: true });
   // достижения
   renderAchievementsGrid(root.querySelector('#achievements'), me);

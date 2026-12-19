@@ -101,26 +101,27 @@ console.log('— Магазин и покупка (демо) —');
 await page.click('#tabbar [data-tab="store"]');
 await sleep(400);
 ok(await visible(page, '#buy-premium'), 'премиум-баннер в магазине');
-ok((await page.$$('#screen-store .store-card')).length >= 17, 'карточки досок и фигур отрендерены (10 досок + 7 наборов)');
-ok(await page.evaluate(() => {
-  const cards = [...document.querySelectorAll('#screen-store .store-card')];
-  const cosmetic = cards.filter(c => /Применить|Используется|Используются/.test(c.textContent));
-  return cosmetic.length >= 17 && cosmetic.every(c => !/⭐/.test(c.textContent));
-}), 'доски и фигуры бесплатны: только «Применить», без цен в ⭐');
+ok(await visible(page, '#screen-store .store-appearance-link'), 'в магазине осталась ссылка на оформление');
+ok(await page.evaluate(() => ![...document.querySelectorAll('#screen-store .store-card')].some(c => /Применить|Используется|Используются/.test(c.textContent))), 'темы не дублируются в магазине');
 await page.click('#buy-premium');
 await sleep(300);
 await page.click('.modal [data-a="yes"]');
 await sleep(700);
 ok((await text(page, '#screen-store')).includes('Премиум активен'), 'премиум куплен и активен');
-// применить премиум-доску
-const boardBtns = await page.$$('#screen-store .store-card .btn');
-let applied = false;
-for (const b of boardBtns) {
-  const t = await b.evaluate(n => n.textContent);
-  if (t.includes('Применить')) { await b.click(); applied = true; break; }
-}
-await sleep(300);
-ok(applied, 'доска применена из магазина');
+await page.click('#tabbar [data-tab="profile"]');
+await page.waitForSelector('#screen-profile.active #open-appearance');
+await page.$eval('#open-appearance', b => b.scrollIntoView({ block: 'center', behavior: 'instant' }));
+await page.click('#open-appearance');
+await page.waitForSelector('#screen-appearance.active .appearance-grid');
+ok((await page.$$('#appearance-content .store-card')).length === 10, '10 досок в настройках оформления');
+const applyBoard = await page.$('#appearance-content button[aria-pressed="false"][data-index]');
+await applyBoard.click();
+ok(await page.evaluate(() => localStorage.getItem('cc_board') !== '"classic"'), 'другая доска применена из настроек');
+await page.click('#appearance-content .seg:nth-child(2)');
+ok((await page.$$('#appearance-content .store-card')).length === 7, '7 наборов фигур в настройках оформления');
+ok(await page.evaluate(() => [...document.querySelectorAll('#appearance-content .store-card')].every(c => !c.textContent.includes('⭐'))), 'доски и фигуры остаются бесплатными');
+await page.click('#appearance-back');
+await page.waitForSelector('#screen-profile.active');
 
 console.log('— Уроки —');
 await page.click('#tabbar [data-tab="learn"]');

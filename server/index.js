@@ -129,7 +129,7 @@ app.get('/api/games', (req, res) => res.json({ games: db.listGames(req.user) }))
 // Таблица лидеров: ?scope=all (по умолчанию) или friends
 app.get('/api/leaderboard', (req, res) => {
   const scope = req.query.scope === 'friends' ? 'friends' : 'all';
-  res.json(db.leaderboard(scope, req.user));
+  res.json(db.leaderboard(scope, req.user, Number(req.query.offset ?? 0)));
 });
 
 // Прогресс обучения/задач — для достижений

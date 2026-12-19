@@ -197,6 +197,24 @@ console.log('— Рейтинг и достижения —');
   ok(casual.rating_delta === 0 && u1.rating === 1216, 'нерейтинговая партия не меняет рейтинг');
 }
 
+console.log('— Рейтинг: страницы —');
+{
+  const dbm = await import('../server/db.js');
+  const self = dbm.getUser('page-self', 'Моё место');
+  self.rating = 100;
+  for (let i = 1; i <= 126; i++) {
+    const player = dbm.getUser('page-' + i);
+    player.rating = 1310 - i; player.rating_games = 1;
+  }
+  const pages = [0, 50, 100].map(offset => dbm.leaderboard('all', self, offset));
+  ok(pages[0].rows.length === 50 && pages[0].nextOffset === 50, 'рейтинг: первые 50 и смещение 50');
+  ok(pages[1].rows[0].rank === 51 && pages[1].nextOffset === 100, 'рейтинг: следующая страница сохраняет места');
+  ok(pages[2].rows.length > 0 && pages[2].rows[0].rank === 101 && pages[2].nextOffset === null, 'рейтинг: показываются игроки после сотого');
+  const ids = pages.flatMap(p => p.rows.map(r => r.id));
+  ok(new Set(ids).size === pages[0].total && pages[0].you?.rank > 100, 'рейтинг: уникальные строки и своё место вне первой страницы');
+  ok(dbm.leaderboard('friends', self).total === 1, 'рейтинг друзей остается отдельным');
+}
+
 // ---------- сервер ----------
 console.log('— Турниры: логика сетки —');
 ok(seedOrder(4).join(',') === '1,4,2,3', 'посев на 4: 1-4, 2-3');

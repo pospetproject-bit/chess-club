@@ -1,27 +1,9 @@
-// Магазин: премиум, разборы/подсказки, курсы, доски, фигуры, отключение рекламы.
-import { el, esc, toast, store } from './util.js';
+// Магазин: премиум, разборы/подсказки, курсы, отключение рекламы.
+import { el, esc } from './util.js';
 import { state, has, isPremium, purchase } from './api.js';
-import { pieceSVG, PIECE_SETS } from './pieces.js';
-import { BOARD_THEMES } from './data-boards.js';
-export { BOARD_THEMES };
 import { sound } from './sound.js';
 import { PACKS, LESSONS } from './data-lessons.js';
 
-
-function miniBoard(theme, set) {
-  let squares = '';
-  for (let r = 0; r < 4; r++) for (let f = 0; f < 8; f++) {
-    squares += `<div class="${(r + f) % 2 === 0 ? 'light' : 'dark'}" style="background:var(--sq-${(r + f) % 2 === 0 ? 'light' : 'dark'})"></div>`;
-  }
-  const row1 = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'].map(t => pieceSVG(t, 'b', set)).join('');
-  const row2 = Array(8).fill(pieceSVG('p', 'b', set)).join('');
-  const row3 = Array(8).fill(pieceSVG('p', 'w', set)).join('');
-  const row4 = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'].map(t => pieceSVG(t, 'w', set)).join('');
-  return `<div class="mini-board board" data-theme="${theme}" style="box-shadow:none;border-radius:9px">
-    <div class="mb-squares">${squares}</div>
-    <div class="mb-pieces">${row1}${row2}${row3}${row4}</div>
-  </div>`;
-}
 
 const price = id => state.config?.catalog.find(p => p.id === id)?.stars ?? '?';
 
@@ -37,7 +19,7 @@ function buyBtn(productId, ownedKey, applyLabel, onApply) {
   return b;
 }
 
-export function renderStore() {
+export function renderStore(openAppearance = () => window.__cc_nav('appearance')) {
   const root = document.getElementById('store-content');
   root.innerHTML = '';
   const me = state.me;
@@ -108,34 +90,11 @@ export function renderStore() {
   s2.appendChild(openLearn);
   wideCard(s2, { ico: '🧩', title: 'Вся библиотека задач', desc: '219 задач с проверкой решения. Набор дня и «Шторм задач» — всегда бесплатно.', product: 'puzzles_pack', ownedKey: 'puzzles:all' });
 
-  // --- доски (бесплатно) ---
-  const s3 = section('🎨 Доски — бесплатно', `${BOARD_THEMES.length} досок, все открыты. Применяются мгновенно во всех режимах`);
-  const g3 = el('div', 'store-grid');
-  const curBoard = store.get('board', 'classic');
-  for (const t of BOARD_THEMES) {
-    const c = el('div', 'store-card');
-    c.innerHTML = `${miniBoard(t.id, 'classic')}<div class="s-title">${t.name} ${curBoard === t.id ? '<span class="badge blue">выбрана</span>' : ''}</div>
-      <div class="muted s-desc">${esc(t.desc || '')}</div>`;
-    const b = el('button', 'btn sm block ' + (curBoard === t.id ? 'green' : ''), curBoard === t.id ? '✓ Используется' : 'Применить');
-    b.onclick = () => { store.set('board', t.id); sound.click(); toast(`Доска «${t.name}» применена`, 'ok'); renderStore(); };
-    c.appendChild(b);
-    g3.appendChild(c);
-  }
-  s3.appendChild(g3);
-  // --- фигуры (бесплатно) ---
-  const s4 = section('♞ Наборы фигур — бесплатно', `${PIECE_SETS.length} наборов с разной скульптурой: от чертежа до резьбы`);
-  const g4 = el('div', 'store-grid');
-  const curSet = store.get('pieces', 'classic');
-  for (const t of PIECE_SETS) {
-    const c = el('div', 'store-card');
-    c.innerHTML = `${miniBoard('green', t.id)}<div class="s-title">${t.name} ${curSet === t.id ? '<span class="badge blue">выбраны</span>' : ''}</div>
-      <div class="muted s-desc">${esc(t.desc || '')}</div>`;
-    const b = el('button', 'btn sm block ' + (curSet === t.id ? 'green' : ''), curSet === t.id ? '✓ Используются' : 'Применить');
-    b.onclick = () => { store.set('pieces', t.id); sound.click(); toast(`Фигуры «${t.name}» применены`, 'ok'); renderStore(); };
-    c.appendChild(b);
-    g4.appendChild(c);
-  }
-  s4.appendChild(g4);
+  const appearance = el('button', 'btn block store-appearance-link', '♞ Бесплатные доски и фигуры →');
+  appearance.type = 'button';
+  appearance.onclick = openAppearance;
+  root.appendChild(appearance);
+
   // --- без рекламы ---
   const s5 = section('🚫 Комфорт');
   wideCard(s5, { ico: '🚫', title: 'Без рекламы — навсегда', desc: 'Убирает рекламные показы между партиями. Разовая покупка.', product: 'no_ads', ownedKey: 'no_ads' });

@@ -216,26 +216,29 @@ export function saveGame(u, g) {
 }
 
 // Таблица лидеров: все игроки или «друзья» (те, с кем играл) + ты.
-export function leaderboard(scope, u) {
-  const all = Object.values(db.users);
-  let pool = all;
+export function leaderboard(scope, u, offset = 0) {
+  const pageSize = 50;
+  offset = Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+  let pool = Object.values(db.users);
   if (scope === 'friends') {
     const ids = new Set([u.id, ...Object.keys(u.opponents || {})]);
-    pool = all.filter(x => ids.has(x.id));
+    pool = pool.filter(x => ids.has(x.id));
   }
-  const rows = pool
+  const ranked = pool
     .filter(x => (x.rating_games || 0) > 0 || x.id === u.id)
-    .sort((a, b) => b.rating - a.rating || (b.rating_games || 0) - (a.rating_games || 0))
-    .slice(0, 100)
-    .map((x, i) => ({
-      rank: i + 1, id: x.id, name: x.name, avatar: avatarUrl(x.id), rating: x.rating,
-      games: (x.stats.bot.w + x.stats.bot.l + x.stats.bot.d) + (x.stats.friend.w + x.stats.friend.l + x.stats.friend.d),
-      rated_games: x.rating_games || 0,
-      w: x.stats.bot.w + x.stats.friend.w, l: x.stats.bot.l + x.stats.friend.l, d: x.stats.bot.d + x.stats.friend.d,
-      you: x.id === u.id,
-    }));
-  const you = rows.find(r => r.you) || null;
-  return { rows, you };
+    .sort((a, b) => b.rating - a.rating || (b.rating_games || 0) - (a.rating_games || 0)
+      || String(a.id).localeCompare(String(b.id)));
+  const formatRow = (x, i) => ({
+    rank: i + 1, id: x.id, name: x.name, avatar: avatarUrl(x.id), rating: x.rating,
+    games: (x.stats.bot.w + x.stats.bot.l + x.stats.bot.d) + (x.stats.friend.w + x.stats.friend.l + x.stats.friend.d),
+    rated_games: x.rating_games || 0,
+    w: x.stats.bot.w + x.stats.friend.w, l: x.stats.bot.l + x.stats.friend.l, d: x.stats.bot.d + x.stats.friend.d,
+    you: x.id === u.id,
+  });
+  const rows = ranked.slice(offset, offset + pageSize).map((x, i) => formatRow(x, offset + i));
+  const self = ranked.findIndex(x => x.id === u.id);
+  return { rows, you: self < 0 ? null : formatRow(ranked[self], self),
+    total: ranked.length, nextOffset: offset + pageSize < ranked.length ? offset + pageSize : null };
 }
 
 // ── Дневные счётчики (для ежедневных заданий) ────────────────

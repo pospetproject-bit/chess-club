@@ -795,3 +795,12 @@ body { text-align: center; }
   .lb-ava { width: 23px; height: 23px; }
   .store-wide { gap: 8px; }
 }
+
+#screen-rating .lb-more { margin-top: 12px; min-height: 44px; }
+#screen-rating .lb-progress { margin: 8px 0 0; font-size: 12px; }
+.store-appearance-link { margin: 12px 0; min-height: 44px; }
+.appearance-note { margin: 6px 0 12px; }
+.appearance-grid .store-card { align-items: stretch; text-align: left; }
+.appearance-grid .s-title, .appearance-grid .s-desc { text-align: left; }
+.appearance-grid .btn { min-height: 44px; }
+#screen-rating .lb-more[hidden] { display: none; }
