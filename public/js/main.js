@@ -1,9 +1,9 @@
 // Главный модуль: роутер, главная, профиль, настройка партии с ботом.
-import { $, $$, el, esc, store, toast, modal, confirmModal, fmtDate, copyText, sleep } from './util.js';
+import { $, $$, el, esc, store, toast, modal, confirmModal, fmtDate, copyText, sleep } from './util.js?v=quick-2';
 import * as api from './api.js';
 import { inTelegram, startParam, initAds, backButton, haptic } from './tg.js';
 import { sound } from './sound.js';
-import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js';
+import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js?v=quick-2';
 import { openFriendLobby, startLocalGame, leaveActiveRoom, pendingFriendSession, resumeFriendSession } from './game-friend.js';
 import { renderLearn } from './lessons.js';
 import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js';

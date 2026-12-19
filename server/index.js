@@ -188,8 +188,16 @@ app.post('/api/profile', async (req, res) => {
 app.get('/healthz', (req, res) => res.send('ok'));
 
 // --- статика мини-аппа ---
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', index: 'index.html' }));
-app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
+const publicDir = path.join(__dirname, '..', 'public');
+app.use(express.static(publicDir, {
+  maxAge: '1h',
+  index: 'index.html',
+  setHeaders(res, filename) {
+    // Telegram WebView: HTML, CSS and JS must revalidate together after deploy.
+    if (/\.(?:html|css|m?js)$/i.test(filename)) res.set('Cache-Control', 'no-cache');
+  },
+}));
+app.get('*', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(publicDir, 'index.html'), { cacheControl: false }));
 
 const server = http.createServer(app);
 
