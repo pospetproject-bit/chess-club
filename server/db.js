@@ -49,19 +49,27 @@ export async function initDb() {
 let saveTimer = null;
 let lastWrite = 0;
 
-function doWrite() {
+const UPSERT_STATE = 'INSERT INTO cc_state (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1';
+let writes = Promise.resolve();
+
+function writeState() {
   lastWrite = Date.now();
   if (pool) {
-    pool.query(
-      'INSERT INTO cc_state (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1',
-      [JSON.stringify(db)]
-    ).catch(e => console.error('[db] save error:', e.message));
-  } else {
-    fs.mkdirSync(ROOT, { recursive: true });
-    const tmp = FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(db));
-    fs.renameSync(tmp, FILE);
+    // PostgreSQL pool may run requests concurrently. Commit snapshots in their creation order.
+    const snapshot = JSON.stringify(db);
+    const next = writes.then(() => pool.query(UPSERT_STATE, [snapshot]));
+    writes = next.catch(() => {});
+    return next;
   }
+  fs.mkdirSync(ROOT, { recursive: true });
+  const tmp = FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db));
+  fs.renameSync(tmp, FILE);
+  return Promise.resolve();
+}
+
+function doWrite() {
+  return writeState().catch(e => console.error('[db] save error:', e.message));
 }
 
 // Деbounce 150 мс, но не реже раза в 500 мс даже под непрерывной нагрузкой.
@@ -76,10 +84,7 @@ export async function flushDb() {
   clearTimeout(saveTimer);
   if (pool) {
     try {
-      await pool.query(
-        'INSERT INTO cc_state (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1',
-        [JSON.stringify(db)]
-      );
+      await writeState();
     } catch (e) { console.error('[db] flush error:', e.message); }
     await pool.end().catch(() => {});
   } else {
@@ -121,6 +126,28 @@ export function getUser(id, name = 'Игрок') {
   if (u.avatar_ts) setAvatarVersion(u.id, u.avatar_ts);
   if (name && name !== 'Игрок' && u.name !== name) { u.name = name; save(); }
   return u;
+}
+
+// Restricted to the one-off Telegram challenge. Only change the requested aggregates.
+export function profileResetClaimed() {
+  return !!db.profile_reset_receipt;
+}
+
+export async function resetProfileOnce(userId, confirmationId) {
+  const key = String(userId);
+  const receipt = db.profile_reset_receipt;
+  if (receipt && (receipt.user !== key || receipt.confirmation !== confirmationId)) return false;
+  const u = db.users[key];
+  if (!u) return false;
+  if (!receipt) {
+    u.rating = 1200;
+    u.rating_games = 0;
+    u.stats = { ...u.stats, bot: { w: 0, l: 0, d: 0 }, friend: { w: 0, l: 0, d: 0 } };
+    db.profile_reset_receipt = { user: key, confirmation: confirmationId };
+  }
+  // Await persistence before acknowledging. Retrying the same confirmation never resets again.
+  await writeState();
+  return true;
 }
 
 export const isPremium = u => u.premium_until > Date.now();

@@ -3,6 +3,7 @@
 import { tgApi, BOT_TOKEN, webappButtonUrl } from './telegram.js';
 import { byId } from './catalog.js';
 import { grant, getUser } from './db.js';
+import { profileReset } from './profile-reset.js';
 
 const SUPPORT = process.env.SUPPORT_USERNAME || 'your_support';
 const TERMS_URL = process.env.TERMS_URL || '';
@@ -75,6 +76,7 @@ export const BOT_SHORT_DESCRIPTION = 'Элегантные шахматы в Tel
 async function handleMessage(msg) {
   const chatId = msg.chat.id;
   const text = msg.text || '';
+  if (await profileReset.start(msg, tgApi)) return;
   const name = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || 'Игрок';
   getUser(msg.from?.id, name);
 
@@ -114,7 +116,7 @@ async function handleMessage(msg) {
   } else if (text.startsWith('/help')) {
     await tgApi('sendMessage', {
       chat_id: chatId, parse_mode: 'HTML',
-      text: `Как играть:\n1. Откройте мини-апп кнопкой в /start\n2. «С ботом» — выберите уровень; разбор такой партии бесплатный\n3. «С другом» — создайте комнату и отправьте ссылку другу\n4. «Турнир» — кубок на 4/8/16 игроков с сеткой на выбывание\n5. «Уроки» — 17 курсов: основы бесплатно, остальные по 19 ⭐\n6. «Шторм задач» — 3 минуты на скорость, рекорд клуба\n7. «Задания дня» на главной — три задания и награды за них\n\nДоски и фигуры бесплатны: 10 досок и 7 наборов в магазине.\n\nПокупки оплачиваются Telegram Stars ⭐. Вопросы по оплате: /paysupport`,
+      text: `Как играть:\n1. Откройте мини-апп кнопкой в /start\n2. «С ботом» — выберите уровень; разбор такой партии бесплатный\n3. «С другом» — создайте комнату и отправьте ссылку другу\n4. «Турнир» — кубок на 4/8/16 игроков с сеткой на выбывание\n5. «Уроки» — 17 курсов: основы бесплатно, остальные по 19 ⭐\n6. «Шторм задач» — 3 минуты на скорость, рекорд клуба\n7. «Задания дня» на главной — три задания и награды за них\n\nДоски и фигуры бесплатны: 10 досок и 7 наборов в профиле: «Настройки» → «Оформление».\n\nПокупки оплачиваются Telegram Stars ⭐. Вопросы по оплате: /paysupport`,
     });
   } else if (text.startsWith('/paysupport')) {
     await tgApi('sendMessage', {
@@ -193,6 +195,7 @@ export async function startBot() {
           if (u.pre_checkout_query) await handlePreCheckout(u.pre_checkout_query);
           else if (u.message?.successful_payment) await handlePayment(u.message);
           else if (u.message) await handleMessage(u.message);
+          else if (u.callback_query && await profileReset.confirm(u.callback_query, tgApi)) continue;
           else if (u.callback_query?.data === 'help') {
             await tgApi('answerCallbackQuery', { callback_query_id: u.callback_query.id });
             await handleMessage({ chat: { id: u.callback_query.message.chat.id }, from: u.callback_query.from, text: '/help' });
