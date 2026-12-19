@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { PACKS, LESSONS } from '../public/js/data-lessons.js';
+import { nextLesson } from '../public/js/lesson-resume.js';
+const basic = LESSONS.filter(l=>l.pack==='basics');
+const mates = LESSONS.filter(l=>l.pack==='mates');
+const tactic = LESSONS.find(l=>l.pack==='tactics');
+const args = { packs:PACKS, lessons:LESSONS, completed:[], canOpen:p=>p.free };
+const pick = x => nextLesson({ ...args, ...x });
+assert.equal(pick().lesson.id,basic[0].id);
+assert.equal(pick().started,false);
+assert.equal(pick({completed:mates.slice(0,3).map(l=>l.id)}).lesson.id,mates[3].id);
+assert.equal(pick({completed:[basic[0].id],last:mates[4].id}).lesson.id,mates[4].id);
+assert.equal(pick({completed:[basic[0].id],last:tactic.id}).lesson.id,basic[1].id);
+assert.equal(pick({completed:[basic[0].id],last:tactic.id,canOpen:p=>p.free||p.id==='tactics'}).lesson.id,tactic.id);
+assert.equal(pick({completed:[...basic,...mates].map(l=>l.id),last:tactic.id}),null);
+console.log('PASS lesson resume selector: beginner, subsequent lesson, unfinished lesson, access and completed catalog.');

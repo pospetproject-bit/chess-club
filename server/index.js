@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { CATALOG, byId } from './catalog.js';
+import { LESSONS } from '../public/js/data-lessons.js';
 import { ACHIEVEMENTS } from './achievements.js';
 import { delta, scoreOf, K_FRIEND } from './rating.js';
 import * as db from './db.js';
@@ -73,7 +74,12 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-app.get('/api/me', (req, res) => res.json({ user: db.publicUser(req.user) }));
+// Detailed lesson history belongs to the current authenticated player's private view.
+const lessonIds = new Set(LESSONS.map(lesson => lesson.id));
+const ownLessonProgress = u => ({ ...db.publicUser(u),
+  lesson_ids: [...new Set((u.lessons_ids || []).filter(id => lessonIds.has(id)))],
+});
+app.get('/api/me', (req, res) => res.json({ user: ownLessonProgress(req.user) }));
 
 // Клиент присылает photo_url из initData — так аватар виден даже у тех,
 // чьи фото скрыты настройками приватности от ботов.
@@ -139,7 +145,7 @@ app.post('/api/puzzles/solved', (req, res) => {
 });
 app.post('/api/lessons/done', (req, res) => {
   const fresh = db.recordLesson(req.user, String(req.body?.id || '').slice(0, 20));
-  res.json({ ok: true, new_achievements: fresh, user: db.publicUser(req.user) });
+  res.json({ ok: true, new_achievements: fresh, user: ownLessonProgress(req.user) });
 });
 
 app.post('/api/analysis/unlock', (req, res) => {

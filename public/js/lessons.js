@@ -3,7 +3,8 @@
 import { Chess } from '../vendor/chess.js';
 import { BoardView } from './board.js';
 import { el, esc, toast, modal, store } from './util.js';
-import { has, purchase, isPremium, api } from './api.js';
+import { has, purchase, isPremium, api, state, myId } from './api.js';
+import { nextLesson } from './lesson-resume.js';
 import { sound } from './sound.js';
 import { kingSquare } from './game-ui.js';
 
@@ -11,7 +12,18 @@ import { PACKS, LESSONS } from './data-lessons.js?v=course-1';
 import { announceAchievements } from './achievements.js';
 export { PACKS, LESSONS };
 
-const done = () => store.get('lessons_done', []);
+const canOpen = pack => !!pack && (pack.free || isPremium() || has('lessons:' + pack.id));
+const progressKey = () => 'lesson_progress:' + myId();
+const lastKey = () => 'lesson_last:' + myId();
+const array = v => Array.isArray(v) ? v : [];
+function syncProgress(serverIds = state.me?.lesson_ids) {
+  const key = progressKey();
+  const local = array(store.get(key, []));
+  const merged = [...new Set([...array(serverIds), ...local])];
+  if (merged.length !== local.length || merged.some((id, i) => id !== local[i])) store.set(key, merged);
+  return merged;
+}
+const done = () => syncProgress();
 
 // ---------- экран списка курсов ----------
 const GROUPS = [
@@ -42,6 +54,21 @@ export function renderLearn() {
       <span class="grow"></span><span class="muted">${PACKS.length} курсов</span></div>
     <div class="bar"><i style="width:${Math.round(passed / total * 100)}%"></i></div>`;
   root.appendChild(head);
+
+  const next = nextLesson({ packs: PACKS, lessons: LESSONS, completed: d, last: store.get(lastKey()), canOpen });
+  if (next) {
+    const resume = el('div', 'card resume-lesson-card');
+    const label = next.started ? 'Продолжить обучение' : 'Начать с основ';
+    resume.innerHTML = `
+      <div class="resume-lesson-context">${esc(next.pack.title)} · урок ${next.position} из ${next.total}</div>
+      <h3 id="resume-lesson-title">${esc(next.lesson.title)}</h3>
+      <button class="btn primary block" type="button" id="resume-lesson">${label}</button>`;
+    resume.querySelector('#resume-lesson').onclick = () => {
+      if (canOpen(next.pack)) startLesson(next.lesson);
+      else renderLearn();
+    };
+    root.appendChild(resume);
+  }
 
   // пакет всех курсов
   if (!ownedAll) {
@@ -77,7 +104,7 @@ export function renderLearn() {
     if (learnGroup !== 'all' && pack.group !== learnGroup) continue;
     const lessons = LESSONS.filter(l => l.pack === pack.id);
     const doneCount = lessons.filter(l => d.includes(l.id)).length;
-    const unlocked = pack.free || isPremium() || has('lessons:' + pack.id);
+    const unlocked = canOpen(pack);
     const card = el('div', 'card pack-card' + (unlocked ? '' : ' locked'));
     card.innerHTML = `
       <div class="p-ico">${pack.ico}</div>
@@ -131,6 +158,9 @@ function renderPack(pack) {
 
 // ---------- плеер урока ----------
 export function startLesson(lesson) {
+  const pack = PACKS.find(p => p.id === lesson?.pack);
+  if (!canOpen(pack)) return;
+  if (!done().includes(lesson.id)) store.set(lastKey(), lesson.id);
   window.__cc_show('lesson');
   const chess = new Chess(lesson.fen);
   let idx = 0;
@@ -222,8 +252,12 @@ export function startLesson(lesson) {
 
   function complete() {
     const d = done();
-    if (!d.includes(lesson.id)) { d.push(lesson.id); store.set('lessons_done', d); }
-    api.lessonDone(lesson.id).then(r => announceAchievements(r.new_achievements)).catch(() => {});
+    const key = progressKey();
+    if (!d.includes(lesson.id)) { d.push(lesson.id); store.set(key, d); }
+    api.lessonDone(lesson.id).then(r => {
+      if (key === progressKey()) syncProgress(r.user?.lesson_ids);
+      announceAchievements(r.new_achievements);
+    }).catch(() => {});
     sound.end(true);
     const packLessons = LESSONS.filter(l => l.pack === lesson.pack);
     const next = packLessons[packLessons.findIndex(l => l.id === lesson.id) + 1];

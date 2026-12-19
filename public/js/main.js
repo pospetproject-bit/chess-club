@@ -5,7 +5,7 @@ import { inTelegram, startParam, initAds, backButton, haptic } from './tg.js';
 import { sound } from './sound.js';
 import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js?v=club-5';
 import { openFriendLobby, startLocalGame, leaveActiveRoom, pendingFriendSession, resumeFriendSession } from './game-friend.js';
-import { renderLearn } from './lessons.js?v=course-1';
+import { renderLearn } from './lessons.js?v=learn-6';
 import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js?v=club-5';
 import { renderStore } from './store.js?v=course-1';
 import { renderAppearance } from './appearance.js?v=rank-4';
