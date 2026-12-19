@@ -31,6 +31,8 @@ export function renderLearn() {
   const total = LESSONS.length;
   const passed = LESSONS.filter(l => d.includes(l.id)).length;
   const paidPacks = PACKS.filter(p => !p.free);
+  const paidPackIds = new Set(paidPacks.map(p => p.id));
+  const paidLessonsCount = LESSONS.filter(l => paidPackIds.has(l.pack)).length;
   const ownedAll = isPremium() || paidPacks.every(p => has('lessons:' + p.id));
 
   // сводка прогресса
@@ -48,8 +50,9 @@ export function renderLearn() {
     const banner = el('div', 'card bundle-card');
     banner.innerHTML = `
       <div class="grow">
-        <h3 style="margin:0 0 4px">Все курсы навсегда</h3>
-        <p class="muted">${paidPacks.length} курсов · ${total} уроков. По одному — ${sum}⭐, пакетом — ${bundle?.stars ?? 149}⭐.</p>
+        <h3>Все платные курсы навсегда</h3>
+        <p class="muted">${paidPacks.length} платных курсов · ${paidLessonsCount} уроков. Курс «Основы» бесплатный.</p>
+        <p class="muted">По одному — ${sum} ⭐</p>
       </div>
       <button class="btn gold sm" id="buy-all">${bundle?.stars ?? 149} ⭐</button>`;
     banner.querySelector('#buy-all').onclick = async (e) => {
@@ -83,13 +86,11 @@ export function renderLearn() {
         <p class="muted">${esc(pack.desc)}</p>
         <div class="pack-meta">
           <span class="muted">${lessons.length} уроков</span>
-          ${unlocked
-            ? `<span class="muted">· пройдено ${doneCount}/${lessons.length}</span>`
-            : `<span class="badge gold">${priceOf(pack.product)} ⭐</span>`}
+          ${unlocked ? `<span class="muted">· пройдено ${doneCount}/${lessons.length}</span>` : ''}
         </div>
         ${unlocked ? `<div class="bar sm"><i style="width:${Math.round(doneCount / lessons.length * 100)}%"></i></div>` : ''}
       </div>
-      <div class="p-arrow">${unlocked ? '→' : '🔒'}</div>`;
+      <div class="p-arrow">${unlocked ? '<span aria-hidden="true">→</span>' : `<span class="badge gold">${priceOf(pack.product)} ⭐</span>`}</div>`;
     card.onclick = async () => {
       if (!unlocked) {
         const ok = await purchase(pack.product);

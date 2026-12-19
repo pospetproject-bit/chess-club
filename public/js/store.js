@@ -67,12 +67,9 @@ export function renderStore() {
     return s;
   };
   const wideCard = (s, { ico, title, desc, product, ownedKey, extra = '' }) => {
-    const c = el('div', 'card');
-    c.style.display = 'flex'; c.style.gap = '12px'; c.style.alignItems = 'center';
-    const info = el('div', '', `<h3 style="margin:0">${ico} ${title}</h3><p class="muted" style="line-height:1.45">${desc}</p>${extra}`);
-    info.style.flex = '1';
-    const btnWrap = el('div');
-    btnWrap.style.minWidth = '110px';
+    const c = el('div', 'card store-wide');
+    const info = el('div', 'store-wide-copy', `<h3>${ico} ${title}</h3><p class="muted">${desc}</p>${extra}`);
+    const btnWrap = el('div', 'store-wide-price');
     btnWrap.appendChild(buyBtn(product, ownedKey, '✓ Активно'));
     c.append(info, btnWrap);
     s.appendChild(c);
@@ -86,10 +83,12 @@ export function renderStore() {
 
   // --- обучение ---
   const paidPacks = PACKS.filter(p => !p.free && p.product);
+  const paidPackIds = new Set(paidPacks.map(p => p.id));
+  const paidLessonsCount = LESSONS.filter(l => paidPackIds.has(l.pack)).length;
   const s2 = section('🎓 Обучение', `${PACKS.length} курсов · ${LESSONS.length} интерактивных уроков. Курс «Основы» — бесплатно.`);
   wideCard(s2, {
-    ico: '🎁', title: 'Все курсы навсегда',
-    desc: `${paidPacks.length} курсов и ${LESSONS.length} уроков: дебюты, тактика, эндшпиль, атака, защита, позиционная игра и разбор шедевров классики.`,
+    ico: '🎁', title: 'Все платные курсы навсегда',
+    desc: `${paidPacks.length} платных курсов и ${paidLessonsCount} уроков: дебюты, тактика, эндшпиль, атака, защита, позиционная игра и разбор шедевров классики.`,
     product: 'lessons_all', ownedKey: 'lessons:classics',
     extra: `<span class="badge green">выгода ${paidPacks.length * 19 - 149} ⭐</span>`,
   });
