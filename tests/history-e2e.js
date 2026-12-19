@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer';
+
+const base = new URL(process.env.E2E_BASE || 'http://127.0.0.1:3000');
+assert.equal(base.hostname, '127.0.0.1', 'Run only against a local demo server');
+const browser = await puppeteer.launch({ headless: 'shell', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.setViewport({ width: 320, height: 640, isMobile: true, hasTouch: true });
+  await page.goto(base.href, { waitUntil: 'networkidle2' });
+  await page.waitForSelector('#btn-bot');
+  assert(await page.evaluate(async () => (await import('/js/api.js')).state.config.demoMode));
+  await page.click('#tabbar [data-tab="profile"]');
+  await page.click('#open-history');
+  await page.waitForSelector('#history [data-play]');
+  await page.click('#history [data-play]');
+  assert(await page.$('#screen-home.active'));
+  await page.evaluate(async () => {
+    const { api } = await import('/js/api.js');
+    for (let i = 0; i < 16; i++) await api.saveGame({ mode: 'bot', result: 'draw', player_color: 'w', pgn: '1. e4 e5 2. Nf3 Nc6' });
+    await api.saveGame({ mode: 'bot', result: 'b', player_color: 'b', pgn: '[SetUp "1"]\n[FEN "4k3/P7/8/8/8/8/8/4K3 w - - 0 42"]\n\n42. a8=Q+ *' });
+    await api.saveGame({ mode: 'bot', result: 'w', player_color: 'w', pgn: '1. BAD' });
+    await api.saveGame({ mode: 'bot', result: 'w', player_color: 'w', pgn: '' });
+  });
+  const calls = [];
+  page.on('request', r => { if (r.url().includes('/api/')) calls.push(r.method() + ' ' + new URL(r.url()).pathname); });
+  await page.click('#tabbar [data-tab="profile"]');
+  await page.click('#open-history');
+  await page.waitForSelector('#history .history-entry');
+  assert.equal((await page.$$('#history .history-entry')).length, 15);
+  assert(await page.$eval('#history .history-entry [data-watch]', b => b.disabled));
+  await page.$eval('#history > button', b => b.click());
+  assert.equal((await page.$$('#history .history-entry')).length, 19);
+  assert(await page.$eval('#history > button', b => b.hidden));
+  assert(await page.evaluate(() => [...document.querySelectorAll('#history .history-entry-actions button')].every(b => b.getBoundingClientRect().right <= innerWidth)));
+  await page.$eval('#history .history-entry:nth-child(2) [data-watch]', b => b.click());
+  assert(await page.$('#screen-history.active'));
+  assert(await page.$eval('.toast.err', n => n.textContent.includes('прочитать')));
+  await page.$eval('#history .history-entry:nth-child(3) [data-watch]', b => b.click());
+  assert.equal(await page.$eval('#rp-board .sq', sq => sq.dataset.sq), 'h1');
+  assert(await page.$('#rp-board .piece[data-sq="a7"][data-t="p"]'));
+  assert.match(await page.$eval('#rp-moves button', b => b.textContent), /42\. a8=Q\+/);
+  await page.tap('#rp-next');
+  assert(await page.$('#rp-board .piece[data-sq="a8"][data-t="q"]'));
+  await page.tap('#rp-prev');
+  assert(await page.$('#rp-board .piece[data-sq="a7"][data-t="p"]'));
+  await page.tap('#rp-back');
+  assert.equal((await page.$$('#screen-history.active #history .history-entry')).length, 19);
+  assert(!calls.some(x => x.startsWith('POST ')), 'opening and replaying history changes no games, rating, or credits');
+  assert.deepEqual(errors, []);
+  console.log('History E2E: empty state, 320px, 19 saved games, bad PGN, promotion, return and no writes passed');
+} finally { await browser.close(); }

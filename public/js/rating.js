@@ -3,7 +3,7 @@ import { el, esc, store } from './util.js';
 import { state, myId } from './api.js';
 import { initData, inTelegram } from './tg.js';
 import { sound } from './sound.js';
-import { openProfile } from './profile.js';
+import { openProfile } from './profile.js?v=history-1';
 import { showStormBoard } from './storm.js?v=club-5';
 
 let scope = 'all';

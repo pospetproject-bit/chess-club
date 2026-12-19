@@ -809,3 +809,17 @@ body { text-align: center; }
 .appearance-grid .s-title, .appearance-grid .s-desc { text-align: left; }
 .appearance-grid .btn { min-height: 44px; }
 #screen-rating .lb-more[hidden] { display: none; }
+
+/* Private game history and move-by-move replay */
+.history-entry { display: grid; gap: 10px; text-align: left; }
+.history-entry-info { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; }
+.history-entry-info .badge { margin: 0; text-align: center; white-space: normal; }
+.history-entry-actions { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; }
+.history-entry-actions .btn { padding-inline: 8px; min-height: 38px; }
+#history button[hidden] { display: none; }
+.replay-controls { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; max-width: 460px; margin: 12px auto 0; }
+.replay-controls .btn { min-height: 44px; }
+#rp-status { text-align: center; font-variant-numeric: tabular-nums; min-height: 24px; }
+#rp-moves { max-height: 142px; overflow: auto; overscroll-behavior: contain; }
+#rp-moves .rp-mv { border: 0; min-height: 32px; color: var(--text); background: transparent; font: inherit; margin: 2px; }
+#rp-moves .rp-mv.current { background: var(--accent); color: #141010; }

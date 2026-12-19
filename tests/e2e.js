@@ -424,8 +424,21 @@ if (adBtn) {
 }
 await sleep(500);
 await page.click('#tabbar [data-tab="profile"]');
-await sleep(800);
-ok((await page.$$('#history .history-item')).length >= 2, 'история партий в профиле');
+await page.click('#open-history');
+await page.waitForSelector('#screen-history.active #history [data-watch]');
+ok((await page.$$('#history .history-item')).length >= 2, 'история партий открывается из профиля');
+await page.click('#history [data-watch]:enabled');
+ok((await text(page, '#rp-status')).includes('Начальная позиция'), 'своя запись открывается с первого хода');
+ok(await page.$eval('#rp-prev', b => b.disabled), 'нельзя уйти до начальной позиции');
+await page.click('#rp-next');
+ok(await page.$eval('#rp-moves [aria-current="step"]', b => b === b.parentElement.firstElementChild), 'следующий ход выделен в записи');
+ok((await page.$$('#rp-board .sq.last')).length === 2, 'начало и конец хода выделены на доске');
+await page.click('#rp-last');
+ok(await page.$eval('#rp-next', b => b.disabled), 'нельзя уйти за последний ход');
+await page.click('#rp-first');
+ok((await page.$$('#rp-board .sq.last')).length === 0, 'при возврате в начало подсветка снимается');
+await page.click('#rp-back');
+ok(await visible(page, '#screen-history.active #history [data-watch]'), 'из просмотра возвращаемся к истории, а не в рейтинг');
 await page.click('#history .history-item [data-an]');
 await page.waitForFunction(() => document.querySelector('.acc-cards') !== null, { timeout: 120000 });
 ok(true, 'разбор посчитан: карточки точности появились');

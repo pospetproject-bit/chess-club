@@ -10,19 +10,26 @@ import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js?v=club-5';
 import { renderStore } from './store.js?v=course-1';
 import { renderAppearance } from './appearance.js?v=rank-4';
 import { openAnalysisFlow } from './analysis.js';
-import { renderRating } from './rating.js?v=club-5';
+import { renderRating } from './rating.js?v=history-1';
 import { renderAchievementsGrid } from './achievements.js';
 import { openTourneyLobby, openTournament, renderTourneyBanner, closeTourneyConn } from './tourney.js?v=club-7';
 import { hit, goal } from './metrics.js';
 import { renderQuestsCard } from './quests.js';
-import { openProfile, editProfile } from './profile.js';
+import { openProfile, editProfile, replayGame } from './profile.js?v=history-1';
 import { startStorm, showStormBoard, openStormChallenge } from './storm.js?v=club-5';
 
 const MAIN_SCREENS = ['home', 'learn', 'puzzles', 'rating', 'store', 'profile'];
 let currentScreen = 'home';
 let firstShow = true;
+let historyBack = null;
+function setHistoryBack(handler = null) {
+  if (historyBack) backButton(false, historyBack);
+  historyBack = handler;
+  if (handler) backButton(true, handler);
+}
 
 export function show(name) {
+  if (currentScreen === 'history' && name !== 'history') setHistoryBack();
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#screen-' + name)?.classList.add('active');
   $('#tabbar').classList.toggle('hidden', !MAIN_SCREENS.includes(name));
@@ -46,6 +53,7 @@ export function nav(tab) {
   }
   if (tab === 'rating') renderRating();
   if (tab === 'profile') renderProfile();
+  if (tab === 'history') renderHistory();
   show(tab);
   $$('#tabbar .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
 }
@@ -203,12 +211,11 @@ async function renderProfile() {
     </div>
     ${me?.bio ? `<div class="card user-bio-card"><div class="bio-label">О себе</div>${esc(me.bio)}</div>` : '<p class="muted user-bio-hint">Расскажи о себе — это увидят другие игроки в твоём профиле.</p>'}
     <div id="achievements" style="margin-top:14px"></div>
+    <button class="btn block" id="open-history" style="margin-top:12px">История партий →</button>
     <h3 style="margin-top:14px">Настройки</h3>
     <div id="settings"></div>
     <button type="button" class="btn block" id="open-appearance" style="margin-top:12px">♞ Оформление: доски и фигуры →</button>
-    <button class="btn sm block" id="see-public" style="margin-top:12px">👁 Как мой профиль видят другие</button>
-    <h3 style="margin-top:14px">История партий</h3>
-    <div id="history"><div class="spinner"></div></div>`;
+    <button class="btn sm block" id="see-public" style="margin-top:12px">👁 Как мой профиль видят другие</button>`;
   root.querySelector('#edit-profile')?.addEventListener('click', () => editProfile(() => renderProfile()));
   root.querySelector('#edit-name')?.addEventListener('click', () => {
     const m = modal(`<h3>Ваше имя</h3><input type="text" id="nm" maxlength="24" style="text-transform:none;letter-spacing:normal" value="${esc(store.get('demo_name', 'Гость'))}"><button class="btn primary block" id="nm-save" style="margin-top:10px">Сохранить</button>`);
@@ -230,32 +237,78 @@ async function renderProfile() {
     row.appendChild(sw);
     sBox.appendChild(row);
   }
+  root.querySelector('#open-history').onclick = () => nav('history');
   root.querySelector('#open-appearance').onclick = () => nav('appearance');
   root.querySelector('#see-public').onclick = () => openProfile(api.myId(), { self: true });
   // достижения
   renderAchievementsGrid(root.querySelector('#achievements'), me);
-  // история
+}
+
+// Личная история: только партии, доступные текущему игроку.
+async function renderHistory() {
+  const root = $('#history-root');
+  const toProfile = () => nav('profile');
+  root.innerHTML = `<div class="back-row"><button type="button" class="btn sm" id="history-back">← Профиль</button><h2>История партий</h2></div>
+    <p class="muted">Выберите партию, чтобы пересмотреть ходы.</p>
+    <div id="history"><div class="spinner"></div></div>`;
+  root.querySelector('#history-back').onclick = toProfile;
+  setHistoryBack(toProfile);
+  const h = root.querySelector('#history');
   try {
     const { games } = await api.api.games();
-    const h = root.querySelector('#history');
-    h.innerHTML = '';
-    if (!games.length) h.innerHTML = '<p class="muted">Пока пусто — сыграйте первую партию!</p>';
-    for (const g of games.slice(0, 30)) {
-      const modeIco = g.mode === 'bot' ? '🤖' : g.mode === 'friend' ? '⚔️' : '📱';
-      const modeName = g.mode === 'bot' ? `Бот · ${g.difficulty === 'easy' ? 'лёгкий' : g.difficulty === 'medium' ? 'средний' : 'сложный'}` : g.mode === 'friend' ? 'С другом' : 'Вдвоём рядом';
-      const win = g.result === g.player_color, draw = g.result === 'draw';
-      const badge = draw ? '<span class="badge blue">ничья</span>' : win ? '<span class="badge green">победа</span>' : '<span class="badge red">поражение</span>';
-      const item = el('div', 'history-item');
-      item.innerHTML = `<span style="font-size:19px">${modeIco}</span>
-        <div class="grow"><b>${modeName}</b> ${badge}<div class="h-sub">${fmtDate(g.ts)}</div></div>
-        <button class="btn sm ${g.analyzed ? '' : 'primary'}" data-an>${g.analyzed ? '📊 Разбор' : '📊 Разобрать'}</button>
-        <button class="btn sm ghost" data-pgn>📋</button>`;
-      item.querySelector('[data-an]').onclick = () => openAnalysisFlow({ pgn: g.pgn, gameId: g.id, playerColor: g.player_color, title: 'Разбор партии', free: g.mode === 'bot' || g.mode === 'local' });
-      item.querySelector('[data-pgn]').onclick = async () => { await copyText(g.pgn); toast('PGN скопирован', 'ok'); };
-      h.appendChild(item);
+    if (!h.isConnected) return;
+    h.replaceChildren();
+    if (!games.length) {
+      h.innerHTML = '<p class="muted">Здесь появятся сыгранные партии.</p><button class="btn" type="button" data-play>К игре</button>';
+      h.querySelector('[data-play]').onclick = () => nav('home');
+      return;
     }
-  } catch (e) {
-    root.querySelector('#history').innerHTML = `<p class="muted">Не удалось загрузить историю: ${esc(e.message)}</p>`;
+    const list = el('div', 'history-list');
+    const more = el('button', 'btn block', 'Показать ещё');
+    more.type = 'button';
+    h.append(list, more);
+    let shown = 0;
+    function appendGames() {
+      const next = games.slice(shown, shown + 15);
+      for (const g of next) {
+        const mode = g.mode === 'bot' ? ['🤖', 'С ботом'] : g.mode === 'friend' ? ['⚔️', 'С другом'] : ['♟', 'Вдвоём рядом'];
+        const result = g.result === 'draw' ? ['blue', 'ничья'] : g.mode === 'local' ? ['blue', g.result === 'w' ? 'белые выиграли' : 'чёрные выиграли'] :
+          g.result === g.player_color ? ['green', 'победа'] : ['red', 'поражение'];
+        const item = el('div', 'history-item history-entry');
+        const elo = g.rated && Number.isFinite(g.rating_delta) ? ` · ${g.rating_delta >= 0 ? '+' : ''}${g.rating_delta} Elo` : '';
+        item.innerHTML = `<div class="history-entry-info"><span aria-hidden="true">${mode[0]}</span><div><b>${mode[1]}</b><div class="h-sub">${fmtDate(g.ts)}${elo}</div></div><span class="badge ${result[0]}">${result[1]}</span></div>
+          <div class="history-entry-actions"><button type="button" class="btn sm primary" data-watch>Смотреть ходы</button>
+          <button type="button" class="btn sm" data-an>Разбор</button><button type="button" class="btn sm ghost" data-pgn aria-label="Скопировать PGN">PGN</button></div>`;
+        const controls = item.querySelectorAll('button');
+        const hasRecord = !!g.pgn?.trim();
+        if (!hasRecord) controls.forEach(button => { button.disabled = true; });
+        item.querySelector('[data-watch]').onclick = () => {
+          const y = window.scrollY;
+          replayGame({ pgn: g.pgn, title: 'Просмотр партии', playerColor: g.player_color, fromStart: true, onBack: () => {
+            show('history');
+            setHistoryBack(toProfile);
+            window.scrollTo(0, y);
+            item.querySelector('[data-watch]').focus({ preventScroll: true });
+          } });
+        };
+        item.querySelector('[data-an]').onclick = () => openAnalysisFlow({ pgn: g.pgn, gameId: g.id, playerColor: g.player_color, title: 'Разбор партии', free: g.mode === 'bot' || g.mode === 'local' });
+        item.querySelector('[data-pgn]').onclick = async () => {
+          if (await copyText(g.pgn)) toast('PGN скопирован', 'ok');
+          else {
+            const m = modal('<h3>Запись партии (PGN)</h3><textarea rows="7" readonly aria-label="Запись партии"></textarea>');
+            const f = m.root.querySelector('textarea'); f.value = g.pgn; f.focus(); f.select();
+          }
+        };
+        list.append(item);
+      }
+      shown += next.length;
+      more.hidden = shown >= games.length;
+    }
+    more.onclick = appendGames;
+    appendGames();
+  } catch {
+    h.innerHTML = '<p class="muted">Не удалось загрузить историю.</p><button class="btn" type="button" data-retry>Повторить</button>';
+    h.querySelector('[data-retry]').onclick = renderHistory;
   }
 }
 

@@ -7,8 +7,8 @@ import { api, state, myId } from './api.js';
 import { renderAchievementsGrid } from './achievements.js';
 import { sound } from './sound.js';
 import { goal } from './metrics.js';
+import { backButton } from './tg.js';
 
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const avaHTML = (name, url, cls = 'avatar-big') =>
   `<div class="${cls}">${esc((name || '?')[0].toUpperCase())}${url ? `<img class="ava-img" src="${esc(url)}" alt="" onerror="this.remove()">` : ''}</div>`;
 
@@ -85,52 +85,84 @@ export async function openProfile(id, { self = false } = {}) {
 }
 
 // ── Просмотр партии (без разбора движком) ────────────────────
-export function replayGame({ pgn, title = 'Партия', playerColor = 'w' }) {
+export function replayGame({ pgn, title = 'Партия', playerColor = 'w', fromStart = false, onBack = () => window.__cc_nav('rating') }) {
+  const chess = new Chess();
+  let moves;
+  try {
+    chess.loadPgn(pgn);
+    moves = chess.history({ verbose: true });
+  } catch {
+    toast('Не удалось прочитать запись партии', 'err');
+    return false;
+  }
+  if (!moves.length) {
+    toast('В этой партии нет записанных ходов');
+    return false;
+  }
+
   window.__cc_show('user');
   const root = document.getElementById('user-root');
-  const chess = new Chess();
-  let moves = [];
-  try {
-    if (/\[Event|\d+\.\s/.test(pgn)) chess.loadPgn(pgn);
-    else String(pgn || '').trim().split(/\s+/).filter(x => x && !/^\d+\.+$/.test(x)).forEach(san => chess.move(san));
-    moves = chess.history({ verbose: true });
-  } catch {}
-  const fens = [START_FEN];
-  const c2 = new Chess();
-  for (const m of moves) { c2.move({ from: m.from, to: m.to, promotion: m.promotion }); fens.push(c2.fen()); }
-  let idx = fens.length - 1;
-
+  let idx = fromStart ? 0 : moves.length;
   root.innerHTML = `
-    <div class="back-row"><button class="btn sm" id="rp-back">← Назад</button><h2>${esc(title)}</h2></div>
-    <div id="rp-board"></div>
-    <div class="btn-row an-nav">
-      <button class="btn sm" id="rp-first">⏮</button>
-      <button class="btn sm" id="rp-prev">◀</button>
-      <button class="btn sm" id="rp-next">▶</button>
-      <button class="btn sm" id="rp-last">⏭</button>
+    <div class="back-row"><button type="button" class="btn sm" id="rp-back">← Назад</button><h2>${esc(title)}</h2></div>
+    <div id="rp-board" aria-label="Шахматная доска"></div>
+    <div class="replay-controls">
+      <button type="button" class="btn sm" id="rp-first" aria-label="Начальная позиция">⏮</button>
+      <button type="button" class="btn sm" id="rp-prev" aria-label="Предыдущий ход">◀</button>
+      <button type="button" class="btn sm" id="rp-next" aria-label="Следующий ход">▶</button>
+      <button type="button" class="btn sm" id="rp-last" aria-label="Последний ход">⏭</button>
     </div>
-    <div class="card" id="rp-moves"></div>
-    <p class="muted" id="rp-status"></p>`;
-  root.querySelector('#rp-back').onclick = () => window.__cc_nav('rating');
-  const board = new BoardView(root.querySelector('#rp-board'), { orientation: playerColor, interactive: false });
+    <p class="muted" id="rp-status" role="status"></p>
+    <div class="card" id="rp-moves" aria-label="Ходы партии"></div>`;
+  const goBack = () => { backButton(false, goBack); onBack(); };
+  root.querySelector('#rp-back').onclick = goBack;
+  backButton(true, goBack);
+  const board = new BoardView(root.querySelector('#rp-board'), { orientation: playerColor === 'b' ? 'b' : 'w', interactive: false });
   const movesBox = root.querySelector('#rp-moves');
-  movesBox.innerHTML = moves.map((m, i) =>
-    `<span class="rp-mv${i + 1 === idx ? ' current' : ''}" data-i="${i + 1}">${i % 2 === 0 ? (i / 2 + 1) + '. ' : ''}${esc(m.san)}</span>`).join(' ') || '<span class="muted">Ходов нет</span>';
-  const show = () => {
-    const keepY = window.scrollY;
-    board.setPosition(fens[idx]);
-    const last = idx > 0 ? moves[idx - 1] : null;
-    if (last) board.rememberHL({ last: [last.from, last.to] });
-    movesBox.querySelectorAll('.rp-mv').forEach(n => n.classList.toggle('current', Number(n.dataset.i) === idx));
-    root.querySelector('#rp-status').textContent = `Полуход ${idx} из ${moves.length}`;
-    if (window.scrollY !== keepY) window.scrollTo(0, keepY);
+  const status = root.querySelector('#rp-status');
+  const controls = ['first', 'prev', 'next', 'last'].map(id => root.querySelector('#rp-' + id));
+  const buttons = moves.map((m, i) => {
+    const turn = m.before.split(' ')[5];
+    const label = m.color === 'w' ? `${turn}. ${m.san}` : `${turn}… ${m.san}`;
+    const button = el('button', 'rp-mv');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = () => show(i + 1);
+    movesBox.append(button);
+    return button;
+  });
+  const show = next => {
+    idx = Math.max(0, Math.min(moves.length, next));
+    const last = moves[idx - 1];
+    board.setPosition(last?.after || moves[0].before);
+    board.rememberHL({ last: last ? [last.from, last.to] : [] });
+    buttons.forEach((b, i) => {
+      b.classList.toggle('current', i + 1 === idx);
+      if (i + 1 === idx) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+    });
+    const current = buttons[idx - 1];
+    if (current) {
+      const area = movesBox.getBoundingClientRect();
+      const bounds = current.getBoundingClientRect();
+      if (bounds.bottom > area.bottom || bounds.top < area.top) movesBox.scrollTop += bounds.top - area.top - 10;
+    } else movesBox.scrollTop = 0;
+    controls[0].disabled = controls[1].disabled = idx === 0;
+    controls[2].disabled = controls[3].disabled = idx === moves.length;
+    status.textContent = last ? `Ход ${idx} из ${moves.length} · ${last.san}` : `Начальная позиция · ходов: ${moves.length}`;
   };
-  movesBox.querySelectorAll('.rp-mv').forEach(n => n.onclick = () => { idx = Number(n.dataset.i); sound.click(); show(); });
-  root.querySelector('#rp-first').onclick = () => { idx = 0; show(); };
-  root.querySelector('#rp-prev').onclick = () => { idx = Math.max(0, idx - 1); show(); };
-  root.querySelector('#rp-next').onclick = () => { idx = Math.min(fens.length - 1, idx + 1); show(); };
-  root.querySelector('#rp-last').onclick = () => { idx = fens.length - 1; show(); };
-  show();
+  controls[0].onclick = () => show(0);
+  controls[1].onclick = () => show(idx - 1);
+  controls[2].onclick = () => show(idx + 1);
+  controls[3].onclick = () => show(moves.length);
+  root.onkeydown = e => {
+    if (!document.getElementById('rp-board') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault();
+    show(idx + (e.key === 'ArrowLeft' ? -1 : 1));
+  };
+  show(idx);
+  root.querySelector('#rp-back').focus({ preventScroll: true });
+  return true;
 }
 
 // ── Редактирование своего профиля ────────────────────────────
