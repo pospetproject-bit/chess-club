@@ -6,6 +6,7 @@ import { sound } from './sound.js';
 import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js?v=club-7';
 import { openFriendLobby, startLocalGame, leaveActiveRoom, pendingFriendSession, resumeFriendSession } from './game-friend.js?v=club-7';
 import { renderLearn } from './lessons.js?v=club-7';
+import { mountOpeningTrainer } from './opening-trainer.js?v=1';
 import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js?v=club-5';
 import { renderStore } from './store.js?v=course-1';
 import { renderAppearance } from './appearance.js?v=rank-4';
@@ -22,6 +23,7 @@ const MAIN_SCREENS = ['home', 'learn', 'puzzles', 'rating', 'store', 'profile'];
 let currentScreen = 'home';
 let firstShow = true;
 let historyBack = null;
+let closeOpenings = null;
 function setHistoryBack(handler = null) {
   if (historyBack) backButton(false, historyBack);
   historyBack = handler;
@@ -30,6 +32,7 @@ function setHistoryBack(handler = null) {
 
 export function show(name) {
   if (currentScreen === 'history' && name !== 'history') setHistoryBack();
+  if (currentScreen === 'openings' && name !== 'openings') { closeOpenings?.(); closeOpenings = null; }
   $$('.screen').forEach(s => s.classList.remove('active'));
   $('#screen-' + name)?.classList.add('active');
   $('#tabbar').classList.toggle('hidden', !MAIN_SCREENS.includes(name));
@@ -44,6 +47,10 @@ export function nav(tab) {
   closeTourneyConn();
   if (tab === 'home') renderHome();
   if (tab === 'learn') renderLearn();
+  if (tab === 'openings') {
+    closeOpenings?.();
+    closeOpenings = mountOpeningTrainer($('#opening-root'), { exit: () => nav('learn'), playerId: api.myId() });
+  }
   if (tab === 'puzzles') renderPuzzles();
   if (tab === 'store') renderStore(() => nav('appearance'));
   if (tab === 'appearance') {
@@ -55,6 +62,7 @@ export function nav(tab) {
   if (tab === 'profile') renderProfile();
   if (tab === 'history') renderHistory();
   show(tab);
+  if (tab === 'openings') $('#opening-root h2')?.focus({ preventScroll: true });
   $$('#tabbar .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
 }
 
@@ -336,6 +344,7 @@ function wakeScreen(html, withRetry = false) {
 async function boot() {
   $$('#tabbar .tab').forEach(b => b.onclick = () => { sound.click(); nav(b.dataset.tab); });
   $('#btn-quick-play').onclick = quickPlay;
+  $('#btn-openings').onclick = () => nav('openings');
   $('#btn-bot').onclick = botSetup;
   $('#btn-friend').onclick = () => { openFriendLobby(); show('room'); };
   $('#btn-local').onclick = () => { startLocalGame(); goal('game_local'); show('game'); };

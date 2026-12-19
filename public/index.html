@@ -22,7 +22,7 @@
 </script>
 <!-- /Yandex.Metrika counter -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="stylesheet" href="css/style.css?v=history-1">
+<link rel="stylesheet" href="css/style.css?v=opening-1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
 </head>
 <body>
@@ -86,6 +86,10 @@
   <!-- ОБУЧЕНИЕ -->
   <section class="screen" id="screen-learn">
     <header class="screen-head"><h2>Обучение</h2><p class="muted">Интерактивные уроки: читайте и сразу делайте ходы на доске</p></header>
+    <button class="opening-entry btn block" id="btn-openings" type="button">
+      <span class="opening-entry-copy"><strong>Тренажёр дебютов</strong><small>3 дебюта · разные ответы соперника</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
     <div id="learn-list"></div>
   </section>
 
@@ -115,6 +119,8 @@
     <header class="screen-head"><h2>Профиль</h2></header>
     <div id="profile-content"></div>
   </section>
+
+  <section class="screen" id="screen-openings"><div id="opening-root"></div></section>
 
   <section class="screen" id="screen-history"><div id="history-root"></div></section>
 
@@ -157,6 +163,6 @@
   </defs>
 </svg>
 
-<script type="module" src="js/main.js?v=club-8"></script>
+<script type="module" src="js/main.js?v=club-9"></script>
 </body>
 </html>
