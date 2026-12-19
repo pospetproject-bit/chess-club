@@ -3,7 +3,7 @@ import { Chess } from '../public/vendor/chess.js';
 import { LESSONS, PACKS } from '../public/js/data-lessons.js';
 import { PUZZLES } from '../public/js/data-puzzles.js';
 import { bestMove, analyzeFen } from '../public/js/engine.js';
-import { CATALOG, byId, PREMIUM_GRANTS } from '../server/catalog.js';
+import { CATALOG, byId, PREMIUM_GRANTS, FREE_LESSON_GRANTS, telegramPaidProduct } from '../server/catalog.js';
 import { adOutcome } from '../public/js/ads-result.js';
 import { explainMove, explainMate, explainStalemate, explainEnd, summarize } from '../public/js/explain.js';
 import { seedOrder, makeBracket, nextSlot, roundTitle, byeWinner, matchPlayable } from '../server/tournaments.js';
@@ -19,6 +19,12 @@ const ok = (cond, name) => {
 const uciMove = (chess, uci) => chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || 'q' });
 
 console.log('— Контент: уроки —');
+ok(PACKS.filter(p => p.free).map(p => p.id).join(',') === 'basics,mates', 'бесплатны ровно Основы и Матовые конструкции');
+ok(FREE_LESSON_GRANTS.includes('lessons:mates') && !byId.lessons_mates, 'новый бесплатный курс нельзя купить');
+ok(telegramPaidProduct('lessons_mates')?.stars === 19, 'ранее оплаченный счёт остаётся распознаваемым');
+ok(byId.lessons_all.grants.length === 15 && byId.lessons_all.stars === 149, 'комплект: 15 платных курсов, цена без изменений');
+ok(!byId.lessons_all.grants.includes('lessons:mates') && byId.lessons_all.desc.includes('89 уроков'), 'бесплатный курс не считается в комплекте');
+
 for (const l of LESSONS) {
   const chess = new Chess(l.fen);
   let valid = true, err = '';

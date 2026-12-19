@@ -461,8 +461,8 @@ await sleep(700);
 ok((await page.$$('#learn-list .pack-card')).length === 17, '17 курсов в каталоге');
 ok((await page.$$('#learn-list .chip')).length === 6, 'фильтры разделов на месте');
 const bundleTxt = await text(page, '#learn-list .bundle-card');
-ok(bundleTxt ? (/149/.test(bundleTxt) && /103/.test(bundleTxt)) : true,
-  bundleTxt ? 'пакет всех курсов: 149⭐ за 103 урока' : 'премиум — пакет курсов не предлагается');
+ok(bundleTxt ? (/149/.test(bundleTxt) && /15 платных/.test(bundleTxt) && /89 уроков/.test(bundleTxt)) : true,
+  bundleTxt ? 'пакет платных курсов: 149⭐ за 89 уроков' : 'премиум — пакет курсов не предлагается');
 await page.evaluate(() => [...document.querySelectorAll('#learn-list .chip')].find(c => c.textContent === 'Эндшпиль').click());
 await sleep(400);
 ok((await page.$$('#learn-list .pack-card')).length === 3, 'фильтр «Эндшпиль» показывает 3 курса');
@@ -470,9 +470,8 @@ await page.evaluate(() => [...document.querySelectorAll('#learn-list .chip')].fi
 await sleep(400);
 await page.evaluate(() => [...document.querySelectorAll('#learn-list .pack-card')].find(n => n.textContent.includes('Матовые')).click());
 await sleep(500);
-await page.evaluate(() => document.querySelector('.modal [data-a=yes]')?.click());
-await sleep(1200);
-ok((await page.$$('#learn-list .lesson-item')).length === 8, 'покупка курса открывает 8 уроков');
+ok(!(await visible(page, '.modal [data-a=yes]')), 'матовые конструкции без окна покупки');
+ok((await page.$$('#learn-list .lesson-item')).length === 8, 'бесплатные Матовые конструкции открывают все 8 уроков');
 await page.evaluate(() => document.querySelector('#learn-list .lesson-item').click());
 await sleep(900);
 ok(await visible(page, '#ls-board .board'), 'урок открылся с доской');

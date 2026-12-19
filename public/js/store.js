@@ -2,7 +2,7 @@
 import { el, esc } from './util.js';
 import { state, has, isPremium, purchase } from './api.js';
 import { sound } from './sound.js';
-import { PACKS, LESSONS } from './data-lessons.js';
+import { PACKS, LESSONS } from './data-lessons.js?v=course-1';
 
 
 const price = id => state.config?.catalog.find(p => p.id === id)?.stars ?? '?';
@@ -67,7 +67,7 @@ export function renderStore(openAppearance = () => window.__cc_nav('appearance')
   const paidPacks = PACKS.filter(p => !p.free && p.product);
   const paidPackIds = new Set(paidPacks.map(p => p.id));
   const paidLessonsCount = LESSONS.filter(l => paidPackIds.has(l.pack)).length;
-  const s2 = section('🎓 Обучение', `${PACKS.length} курсов · ${LESSONS.length} интерактивных уроков. Курс «Основы» — бесплатно.`);
+  const s2 = section('🎓 Обучение', `${PACKS.length} курсов · ${LESSONS.length} интерактивных уроков. Бесплатно: ${PACKS.filter(p => p.free).map(p => '«' + p.title + '»').join(', ')}.`);
   wideCard(s2, {
     ico: '🎁', title: 'Все платные курсы навсегда',
     desc: `${paidPacks.length} платных курсов и ${paidLessonsCount} уроков: дебюты, тактика, эндшпиль, атака, защита, позиционная игра и разбор шедевров классики.`,

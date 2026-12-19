@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { byId, PREMIUM_GRANTS, FREE_GRANTS } from './catalog.js';
+import { byId, PREMIUM_GRANTS, FREE_GRANTS, FREE_LESSON_GRANTS, telegramPaidProduct } from './catalog.js';
 import { BOT_RATING, K_FRIEND, K_BOT, delta, scoreOf } from './rating.js';
 import { avatarUrl, setAvatarVersion } from './avatars.js';
 import { rollDaily, questView, claimQuest, isDailySetPuzzle, today } from './quests.js';
@@ -154,6 +154,7 @@ export const isPremium = u => u.premium_until > Date.now();
 
 export function hasAccess(u, key) {
   if (FREE_GRANTS.includes(key)) return true; // доски и фигуры бесплатны для всех
+  if (FREE_LESSON_GRANTS.includes(key)) return true;
   if (isPremium(u)) {
     if (key === 'analysis' || key === 'hints') return true;
     if (PREMIUM_GRANTS.includes(key)) return true;
@@ -163,10 +164,10 @@ export function hasAccess(u, key) {
   return u.owned.includes(key);
 }
 
-export function grant(userId, productId, chargeId = null) {
-  const u = getUser(userId);
-  const p = byId[productId];
+export function grant(userId, productId, chargeId = null, { settledTelegramPayment = false } = {}) {
+  const p = settledTelegramPayment ? telegramPaidProduct(productId) : Object.hasOwn(byId, productId) ? byId[productId] : undefined;
   if (!p) return { ok: false, error: 'unknown product' };
+  const u = getUser(userId);
   if (p.type === 'premium') {
     const base = Math.max(Date.now(), u.premium_until);
     u.premium_until = base + p.days * 86400_000;

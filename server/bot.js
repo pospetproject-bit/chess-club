@@ -1,7 +1,7 @@
 // Telegram-бот: long polling, /start (в т.ч. приглашения в партию),
 // платежи Stars (pre_checkout + successful_payment), /paysupport, /terms.
 import { tgApi, BOT_TOKEN, webappButtonUrl } from './telegram.js';
-import { byId } from './catalog.js';
+import { byId, telegramPaidProduct } from './catalog.js';
 import { grant, getUser } from './db.js';
 import { profileReset } from './profile-reset.js';
 
@@ -116,7 +116,7 @@ async function handleMessage(msg) {
   } else if (text.startsWith('/help')) {
     await tgApi('sendMessage', {
       chat_id: chatId, parse_mode: 'HTML',
-      text: `Как играть:\n1. Откройте мини-апп кнопкой в /start\n2. «С ботом» — выберите уровень; разбор такой партии бесплатный\n3. «С другом» — создайте комнату и отправьте ссылку другу\n4. «Турнир» — кубок на 4/8/16 игроков с сеткой на выбывание\n5. «Уроки» — 17 курсов: основы бесплатно, остальные по 19 ⭐\n6. «Шторм задач» — 3 минуты на скорость, рекорд клуба\n7. «Задания дня» на главной — три задания и награды за них\n\nДоски и фигуры бесплатны: 10 досок и 7 наборов в профиле: «Настройки» → «Оформление».\n\nПокупки оплачиваются Telegram Stars ⭐. Вопросы по оплате: /paysupport`,
+      text: `Как играть:\n1. Откройте мини-апп кнопкой в /start\n2. «С ботом» — выберите уровень; разбор такой партии бесплатный\n3. «С другом» — создайте комнату и отправьте ссылку другу\n4. «Турнир» — кубок на 4/8/16 игроков с сеткой на выбывание\n5. «Уроки» — 17 курсов: «Основы» и «Матовые конструкции» бесплатно, остальные по 19 ⭐\n6. «Шторм задач» — 3 минуты на скорость, рекорд клуба\n7. «Задания дня» на главной — три задания и награды за них\n\nДоски и фигуры бесплатны: 10 досок и 7 наборов в профиле: «Настройки» → «Оформление».\n\nПокупки оплачиваются Telegram Stars ⭐. Вопросы по оплате: /paysupport`,
     });
   } else if (text.startsWith('/paysupport')) {
     await tgApi('sendMessage', {
@@ -145,8 +145,9 @@ async function handlePreCheckout(q) {
 async function handlePayment(msg) {
   const pay = msg.successful_payment;
   const [productId, userId] = String(pay.invoice_payload || '').split(':');
-  const res = grant(userId, productId, pay.telegram_payment_charge_id);
-  const p = byId[productId];
+  const p = telegramPaidProduct(productId);
+  if (!p || pay.currency !== 'XTR' || pay.total_amount !== p.stars || String(msg.from?.id) !== userId) return;
+  const res = grant(userId, productId, pay.telegram_payment_charge_id, { settledTelegramPayment: true });
   if (res.ok) {
     await tgApi('sendMessage', {
       chat_id: msg.chat.id, parse_mode: 'HTML',

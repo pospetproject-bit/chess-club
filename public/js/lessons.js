@@ -7,7 +7,7 @@ import { has, purchase, isPremium, api } from './api.js';
 import { sound } from './sound.js';
 import { kingSquare } from './game-ui.js';
 
-import { PACKS, LESSONS } from './data-lessons.js';
+import { PACKS, LESSONS } from './data-lessons.js?v=course-1';
 import { announceAchievements } from './achievements.js';
 export { PACKS, LESSONS };
 
@@ -51,7 +51,7 @@ export function renderLearn() {
     banner.innerHTML = `
       <div class="grow">
         <h3>Все платные курсы навсегда</h3>
-        <p class="muted">${paidPacks.length} платных курсов · ${paidLessonsCount} уроков. Курс «Основы» бесплатный.</p>
+        <p class="muted">${paidPacks.length} платных курсов · ${paidLessonsCount} уроков. Бесплатно: ${PACKS.filter(p => p.free).map(p => '«' + esc(p.title) + '»').join(', ')}.</p>
         <p class="muted">По одному — ${sum} ⭐</p>
       </div>
       <button class="btn gold sm" id="buy-all">${bundle?.stars ?? 149} ⭐</button>`;
@@ -86,6 +86,7 @@ export function renderLearn() {
         <p class="muted">${esc(pack.desc)}</p>
         <div class="pack-meta">
           <span class="muted">${lessons.length} уроков</span>
+          ${pack.free ? '<span class="badge green">Бесплатно</span>' : ''}
           ${unlocked ? `<span class="muted">· пройдено ${doneCount}/${lessons.length}</span>` : ''}
         </div>
         ${unlocked ? `<div class="bar sm"><i style="width:${Math.round(doneCount / lessons.length * 100)}%"></i></div>` : ''}

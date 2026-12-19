@@ -3,7 +3,7 @@ export const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 export const PACKS = [
   { id: 'basics', group: 'base', title: 'Основы', ico: '♟', free: true, desc: 'Как ходят фигуры, шах и мат, рокировка, ценность фигур', product: null },
-  { id: 'mates', group: 'base', title: 'Матовые конструкции', ico: '🎯', free: false, desc: '8 матов, которые надо знать наизусть: по горизонтали, спёртый, арабский…', product: 'lessons_mates' },
+  { id: 'mates', group: 'base', title: 'Матовые конструкции', ico: '🎯', free: true, desc: '8 матов, которые надо знать наизусть: по горизонтали, спёртый, арабский…', product: 'lessons_mates' },
   { id: 'tactics', group: 'tactics', title: 'Тактика: база', ico: '⚡', free: false, desc: 'Вилки, связки, сквозные удары, вскрытый шах, отвлечение', product: 'lessons_tactics' },
   { id: 'tactics2', group: 'tactics', title: 'Тактика: продвинутая', ico: '🔥', free: false, desc: 'Двойной и вскрытый шах, шампур, отвлечение, спёртый мат с жертвой ферзя', product: 'lessons_tactics2' },
   { id: 'openings', group: 'openings', title: 'Открытые дебюты', ico: '🚀', free: false, desc: 'Итальянская, шотландская, королевский гамбит, защита двух коней, гамбит Эванса', product: 'lessons_openings' },

@@ -504,7 +504,7 @@ input[type=text]:focus { border-color: var(--accent); }
 .chip { flex: 0 0 auto; padding: 7px 14px; border-radius: 99px; border: 1px solid var(--line); background: #141a27; color: var(--muted); font-size: 13px; cursor: pointer; transition: all .15s; }
 .chip.on { background: linear-gradient(180deg, rgba(122,162,255,.22), rgba(122,162,255,.10)); border-color: rgba(122,162,255,.5); color: var(--text); }
 .pack-card.locked { opacity: .92; }
-.pack-card .pack-meta { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; }
+.pack-card .pack-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; }
 .pack-card .p-arrow { font-size: 18px; color: var(--muted); }
 .pack-card p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; }
 .lesson-item .li-num { width: 26px; height: 26px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; background: #1b2231; color: var(--muted); font-size: 12px; font-weight: 600; }
