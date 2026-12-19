@@ -150,6 +150,46 @@ export async function resetProfileOnce(userId, confirmationId) {
   return true;
 }
 
+// Durable queue for an approved one-time notice, separate from gameplay snapshots.
+export async function openClubNewsQueue(campaign, selectIds) {
+  if (!pool) throw new Error('Persistent database unavailable');
+  const ids = selectIds(db.users, db.games);
+  const c = await pool.connect();
+  try {
+    await c.query(`CREATE TABLE IF NOT EXISTS cc_club_news (
+      campaign TEXT NOT NULL, chat_id TEXT NOT NULL, status TEXT NOT NULL,
+      PRIMARY KEY (campaign, chat_id)
+    )`);
+    await c.query('BEGIN');
+    const marker = await c.query(
+      "INSERT INTO cc_club_news VALUES ($1,'!cohort','ready') ON CONFLICT DO NOTHING", [campaign]);
+    if (marker.rowCount) await c.query(
+      "INSERT INTO cc_club_news SELECT $1,id,'pending' FROM unnest($2::text[]) AS id ON CONFLICT DO NOTHING",
+      [campaign, ids]);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { c.release(); }
+
+  return {
+    pending: async () => (await pool.query(
+      "SELECT chat_id FROM cc_club_news WHERE campaign=$1 AND status='pending' ORDER BY chat_id", [campaign]
+    )).rows.map(r => r.chat_id),
+    claim: async id => (await pool.query(
+      "UPDATE cc_club_news SET status='claimed' WHERE campaign=$1 AND chat_id=$2 AND status='pending'",
+      [campaign, id]
+    )).rowCount === 1,
+    finish: (id, status) => pool.query(
+      "UPDATE cc_club_news SET status=$3 WHERE campaign=$1 AND chat_id=$2 AND status='claimed'",
+      [campaign, id, status]),
+    summary: async () => Object.fromEntries((await pool.query(
+      "SELECT status, count(*)::int AS n FROM cc_club_news WHERE campaign=$1 AND chat_id <> '!cohort' GROUP BY status",
+      [campaign]
+    )).rows.map(r => [r.status, r.n])),
+  };
+}
+
 export const isPremium = u => u.premium_until > Date.now();
 
 export function hasAccess(u, key) {

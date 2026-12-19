@@ -1,8 +1,9 @@
 // Telegram-бот: long polling, /start (в т.ч. приглашения в партию),
 // платежи Stars (pre_checkout + successful_payment), /paysupport, /terms.
-import { tgApi, BOT_TOKEN, webappButtonUrl } from './telegram.js';
+import { tgApi, BOT_TOKEN, DEMO_MODE, webappButtonUrl } from './telegram.js';
 import { byId, telegramPaidProduct } from './catalog.js';
-import { grant, getUser } from './db.js';
+import { grant, getUser, openClubNewsQueue } from './db.js';
+import { NEWS_ID, eligibleIds, productionNewsAllowed, deliverNews } from './club-news.js';
 import { profileReset } from './profile-reset.js';
 
 const SUPPORT = process.env.SUPPORT_USERNAME || 'your_support';
@@ -163,6 +164,16 @@ export async function startBot() {
     const me = await tgApi('getMe');
     console.log(`[bot] запущен как @${me.username}`);
     if (!process.env.BOT_USERNAME) process.env.BOT_USERNAME = me.username;
+    if (productionNewsAllowed(process.env, me.username, DEMO_MODE)) {
+      const buttonUrl = webappButtonUrl() || 'https://chess-club-1sph.onrender.com';
+      void (async () => {
+        const queue = await openClubNewsQueue(NEWS_ID, eligibleIds);
+        const summary = await deliverNews({
+          queue, buttonUrl, send: payload => tgApi('sendMessage', payload, { signal: AbortSignal.timeout(10000) }),
+        });
+        console.info('[club-news] ' + NEWS_ID + ' summary ' + JSON.stringify(summary));
+      })().catch(() => console.error('[club-news] ' + NEWS_ID + ' queue error; no unsafe retry'));
+    }
     await tgApi('setChatMenuButton', { menu_button: { type: 'web_app', text: '♟ Играть', web_app: { url: webappButtonUrl() } } }).catch(() => {});
     await tgApi('setMyCommands', {
       commands: [

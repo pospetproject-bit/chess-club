@@ -4,15 +4,17 @@ import crypto from 'node:crypto';
 export const BOT_TOKEN = process.env.BOT_TOKEN || '';
 export const DEMO_MODE = process.env.DEMO_MODE ? process.env.DEMO_MODE === '1' : !BOT_TOKEN;
 
-export async function tgApi(method, payload = {}) {
+export async function tgApi(method, payload = {}, { signal } = {}) {
   const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+    signal,
   });
   const j = await r.json();
   if (!j.ok) {
     const error = new Error(`Telegram ${method}: ${j.description}`);
+    error.statusCode = Number.isSafeInteger(j.error_code) ? j.error_code : r.status;
     const retryAfter = j.parameters?.retry_after;
     if (Number.isSafeInteger(retryAfter) && retryAfter > 0) error.retryAfterSeconds = retryAfter;
     throw error;
