@@ -190,6 +190,9 @@ await sleep(1000);
 const claimBtn = await page.$$('#quests-card .quest-row .btn');
 ok(claimBtn.length >= 1, 'кнопка «Забрать» появилась у выполненного задания');
 if (claimBtn.length) {
+  // После добавления карточки над заданиями кнопка может оказаться за нижней навигацией.
+  // Прокручиваем до видимой части экрана, как при обычном тапе с телефона.
+  await claimBtn[0].evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await claimBtn[0].click();
   await sleep(1200);
   ok(await page.evaluate(() => !!document.querySelector('#quests-card .quest-row.claimed')), 'награда забрана: задание отмечено галочкой');

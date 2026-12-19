@@ -1,5 +1,5 @@
 // Главный модуль: роутер, главная, профиль, настройка партии с ботом.
-import { $, $$, el, esc, store, toast, modal, fmtDate, copyText, sleep } from './util.js';
+import { $, $$, el, esc, store, toast, modal, confirmModal, fmtDate, copyText, sleep } from './util.js';
 import * as api from './api.js';
 import { inTelegram, startParam, initAds, backButton, haptic } from './tg.js';
 import { sound } from './sound.js';
@@ -96,6 +96,19 @@ function renderHome() {
   card.onclick = () => { nav('puzzles'); startPuzzle(p, true); };
   dc.innerHTML = ''; dc.appendChild(card);
   $('#tip-card').innerHTML = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length];
+}
+
+async function quickPlay() {
+  const button = $('#btn-quick-play');
+  button.disabled = true;
+  try {
+    if (hasSavedBotGame() && !await confirmModal('Начать новую партию?', 'Сохранённая партия с ботом будет заменена.', 'Начать новую', { dismissable: false })) return;
+    if (currentScreen !== 'home') return;
+    const g = startBotGame({ level: 'easy', color: 'w', tc: '1+0', rated: false });
+    goal('game_bot', { level: 'easy', tc: '1+0', rated: false, quick: true });
+    show('game');
+    backButton(true, () => { g.pause(); nav('home'); });
+  } finally { button.disabled = false; }
 }
 
 // ---------- настройка партии с ботом ----------
@@ -261,6 +274,7 @@ function wakeScreen(html, withRetry = false) {
 // ---------- старт ----------
 async function boot() {
   $$('#tabbar .tab').forEach(b => b.onclick = () => { sound.click(); nav(b.dataset.tab); });
+  $('#btn-quick-play').onclick = quickPlay;
   $('#btn-bot').onclick = botSetup;
   $('#btn-friend').onclick = () => { openFriendLobby(); show('room'); };
   $('#btn-local').onclick = () => { startLocalGame(); goal('game_local'); show('game'); };

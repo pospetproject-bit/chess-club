@@ -16,7 +16,7 @@ export const BOT_LEVELS = {
 };
 
 export const TC_OPTIONS = [['none', 'Без часов'], ['3+2', '3 мин + 2 с'], ['5+0', '5 мин'], ['10+0', '10 мин']];
-const TC = { none: null, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
+const TC = { none: null, '1+0': { base: 60000, inc: 0 }, '3+2': { base: 180000, inc: 2000 }, '5+0': { base: 300000, inc: 0 }, '10+0': { base: 600000, inc: 0 } };
 
 let current = null;
 
@@ -84,7 +84,8 @@ class BotGame {
     const bot = BOT_LEVELS[this.level];
     const root = document.getElementById('game-root');
     this.ui = renderGameShell(root, {
-      title: `С ботом · ${this.level === 'easy' ? 'лёгкий' : this.level === 'medium' ? 'средний' : 'сложный'}${this.rated ? ' · рейтинг' : ''}`,
+      title: this.tcName === '1+0' && !this.rated ? 'Быстрая партия · 1 мин'
+        : `С ботом · ${this.level === 'easy' ? 'лёгкий' : this.level === 'medium' ? 'средний' : 'сложный'}${this.rated ? ' · рейтинг' : ''}`,
       onBack: () => this.exit(),
       controls: [
         { id: 'hint', label: '💡 Подсказка', onClick: () => this.hint() },

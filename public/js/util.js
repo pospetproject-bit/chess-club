@@ -36,13 +36,13 @@ export function modal(html, { dismissable = true } = {}) {
   return { close, root: box };
 }
 
-export function confirmModal(title, text, okLabel = 'Подтвердить') {
+export function confirmModal(title, text, okLabel = 'Подтвердить', options) {
   return new Promise(resolve => {
     const m = modal(`<h3>${title}</h3><p class="muted" style="font-size:14px;line-height:1.5">${text}</p>
       <div class="btn-row" style="margin-top:14px">
         <button class="btn" data-a="no">Отмена</button>
         <button class="btn primary" data-a="yes">${okLabel}</button>
-      </div>`);
+      </div>`, options);
     m.root.querySelector('[data-a=no]').onclick = () => { m.close(); resolve(false); };
     m.root.querySelector('[data-a=yes]').onclick = () => { m.close(); resolve(true); };
   });
