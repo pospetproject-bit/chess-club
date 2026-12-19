@@ -182,9 +182,11 @@ export async function startBot() {
   } catch (e) { console.error('[bot] не удалось стартовать:', e.message); return; }
 
   let offset = 0;
+  let retryDelayMs = 3000;
   for (;;) {
     try {
       const updates = await tgApi('getUpdates', { offset, timeout: 30, allowed_updates: ['message', 'callback_query', 'pre_checkout_query'] });
+      retryDelayMs = 3000;
       for (const u of updates) {
         offset = u.update_id + 1;
         try {
@@ -199,7 +201,10 @@ export async function startBot() {
       }
     } catch (e) {
       console.error('[bot] polling error:', e.message);
-      await new Promise(r => setTimeout(r, 3000));
+      const requestedDelayMs = (e.retryAfterSeconds ?? 0) * 1000;
+      const delayMs = Math.min(2147483647, Math.max(retryDelayMs, requestedDelayMs));
+      await new Promise(r => setTimeout(r, delayMs));
+      retryDelayMs = Math.min(retryDelayMs * 2, 30000);
     }
   }
 }

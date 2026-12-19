@@ -11,7 +11,12 @@ export async function tgApi(method, payload = {}) {
     body: JSON.stringify(payload),
   });
   const j = await r.json();
-  if (!j.ok) throw new Error(`Telegram ${method}: ${j.description}`);
+  if (!j.ok) {
+    const error = new Error(`Telegram ${method}: ${j.description}`);
+    const retryAfter = j.parameters?.retry_after;
+    if (Number.isSafeInteger(retryAfter) && retryAfter > 0) error.retryAfterSeconds = retryAfter;
+    throw error;
+  }
   return j.result;
 }
 
