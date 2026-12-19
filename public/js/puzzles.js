@@ -9,7 +9,7 @@ import { kingSquare } from './game-ui.js';
 
 // solution: чередование ходов игрока и автоответов соперника (uci)
 import { PUZZLES, dailySet, dailyPuzzle as pickDaily } from './data-puzzles.js';
-import { startStorm, showStormBoard, stormBest } from './storm.js';
+import { startStorm, showStormBoard, stormBest } from './storm.js?v=club-5';
 export { PUZZLES };
 
 const todayStr = () => new Date().toISOString().slice(0, 10);

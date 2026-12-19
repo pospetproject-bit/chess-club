@@ -61,6 +61,7 @@ export function webappButtonUrl(startParam = '') {
   const short = process.env.APP_SHORT_NAME;
   let hash = '', sa = '';
   if (startParam.startsWith('join_')) { hash = '#join=' + startParam.slice(5); sa = startParam; }
+  else if (/^sc_[A-Za-z0-9_-]{24}$/.test(startParam)) { hash = '#stormChallenge=' + startParam.slice(3); sa = startParam; }
   else if (APP_TABS.includes(startParam)) { hash = '#tab=' + startParam; sa = startParam; }
   if (direct) return direct + hash;
   if (bot && short) return `https://t.me/${bot}/${short}${sa ? `?startapp=${sa}` : ''}`;

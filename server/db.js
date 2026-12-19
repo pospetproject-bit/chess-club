@@ -1,3 +1,6 @@
+import { randomBytes } from 'node:crypto';
+import { STORM_CHALLENGE_CODE, STORM_RULES_VERSION } from '../public/js/storm-challenge.js';
+import { verifyStormChallengeRun } from './storm-challenge.js';
 // Хранилище: JSON-файл локально или Postgres (Neon) в продакшене.
 // В продакшене задайте DATABASE_URL — покупки и история переживут рестарты.
 import fs from 'node:fs';
@@ -367,6 +370,45 @@ export function recordStorm(u, run) {
   const fresh = checkAchievements(u, {});
   save();
   return { ok: true, score, mistakes, record, best: u.storm_best, runs: u.storm_runs, new_achievements: fresh, user: publicUser(u) };
+}
+
+const STORM_CHALLENGE_TTL = 7 * 86400_000;
+const STORM_CHALLENGE_LIMIT = 1500;
+const stormChallengeView = (id, x) => ({ id, ids: x.ids, target: x.target, expires: x.expires, version: x.version });
+
+export function createStormChallenge(user, ids, proof, now = Date.now()) {
+  const entries = db.storm_challenges ||= {};
+  const owner = user.id;
+  const active = [];
+  let activeCount = 0;
+  for (const [key, x] of Object.entries(entries)) {
+    if (x.expires <= now) { delete entries[key]; continue; }
+    activeCount++;
+    if (x.owner === owner) active.push([key, x]);
+  }
+  if (active.length >= 8 || activeCount >= STORM_CHALLENGE_LIMIT) return { error: 'too_many_challenges' };
+  const result = verifyStormChallengeRun(ids, proof);
+  if (!result || result.score < 1) return { error: 'invalid_run' };
+  const id = randomBytes(18).toString('base64url');
+  const x = { owner, ids, target: result.score, expires: now + STORM_CHALLENGE_TTL, version: STORM_RULES_VERSION };
+  entries[id] = x;
+  save();
+  return { challenge: stormChallengeView(id, x) };
+}
+
+export function getStormChallenge(id, now = Date.now()) {
+  if (typeof id !== 'string' || !STORM_CHALLENGE_CODE.test(id)) return null;
+  const entries = db.storm_challenges;
+  const x = entries && Object.hasOwn(entries, id) ? entries[id] : null;
+  return x && x.expires > now && x.version === STORM_RULES_VERSION ? stormChallengeView(id, x) : null;
+}
+
+export function finishStormChallenge(id, proof) {
+  const challenge = getStormChallenge(id);
+  if (!challenge) return null;
+  const result = verifyStormChallengeRun(challenge.ids, proof);
+  if (!result) return { error: 'invalid_run' };
+  return { ...result, target: challenge.target };
 }
 
 export function stormLeaderboard(u) {

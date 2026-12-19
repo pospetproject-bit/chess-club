@@ -105,7 +105,12 @@ export function openTournament(id, join = false) {
 }
 
 function onMsg(m) {
-  if (m.t === 't_created') { toast('Турнир создан 🏆', 'ok'); return; }
+  if (m.t === 't_created') {
+    // Reconnect to the existing bracket rather than replay the create request.
+    if (conn && m.id) conn.joinInfo = { t: 't_watch', id: m.id, userId: myId(), name: myName() };
+    toast('Турнир создан 🏆', 'ok');
+    return;
+  }
   if (m.t === 't_state') { lastState = m; renderTournament(m); return; }
   if (m.t === 't_room') {
     haptic('success');

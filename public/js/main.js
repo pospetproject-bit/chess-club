@@ -3,20 +3,20 @@ import { $, $$, el, esc, store, toast, modal, confirmModal, fmtDate, copyText, s
 import * as api from './api.js';
 import { inTelegram, startParam, initAds, backButton, haptic } from './tg.js';
 import { sound } from './sound.js';
-import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js?v=quick-2';
+import { startBotGame, hasSavedBotGame, BOT_LEVELS, TC_OPTIONS } from './game-bot.js?v=club-5';
 import { openFriendLobby, startLocalGame, leaveActiveRoom, pendingFriendSession, resumeFriendSession } from './game-friend.js';
 import { renderLearn } from './lessons.js?v=course-1';
-import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js';
+import { renderPuzzles, dailyPuzzle, startPuzzle } from './puzzles.js?v=club-5';
 import { renderStore } from './store.js?v=course-1';
 import { renderAppearance } from './appearance.js?v=rank-4';
 import { openAnalysisFlow } from './analysis.js';
-import { renderRating } from './rating.js?v=rank-4';
+import { renderRating } from './rating.js?v=club-5';
 import { renderAchievementsGrid } from './achievements.js';
-import { openTourneyLobby, openTournament, renderTourneyBanner, closeTourneyConn } from './tourney.js';
+import { openTourneyLobby, openTournament, renderTourneyBanner, closeTourneyConn } from './tourney.js?v=club-5';
 import { hit, goal } from './metrics.js';
 import { renderQuestsCard } from './quests.js';
 import { openProfile, editProfile } from './profile.js';
-import { startStorm, showStormBoard } from './storm.js';
+import { startStorm, showStormBoard, openStormChallenge } from './storm.js?v=club-5';
 
 const MAIN_SCREENS = ['home', 'learn', 'puzzles', 'rating', 'store', 'profile'];
 let currentScreen = 'home';
@@ -313,6 +313,11 @@ async function boot() {
   if (!connected) return;
   renderHome();
   show('home');
+  const challengeHash = new URLSearchParams(location.hash.slice(1)).get('stormChallenge');
+  if (startParam.startsWith('sc_') || challengeHash !== null) {
+    void openStormChallenge(startParam.startsWith('sc_') ? startParam.slice(3) : challengeHash);
+    return;
+  }
   // deep link приглашения
   const hashJoin = location.hash.match(/join=([A-Z0-9]{4,6})/i)?.[1];
   const joinCode = (startParam || '').startsWith('join_') ? startParam.slice(5) : hashJoin;

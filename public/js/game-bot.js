@@ -223,12 +223,24 @@ class BotGame {
     refreshMe().catch(() => {});
     const emoji = win ? '🏆' : draw ? '🤝' : '😔';
     const title = win ? 'Победа!' : draw ? 'Ничья' : 'Поражение';
+    const history = this.chess.history({ verbose: true });
+    const analysis = async () => {
+      const { openAnalysisFlow } = await import('./analysis.js');
+      openAnalysisFlow({ pgn: this.chess.pgn(), gameId: this.gameServerId, playerColor: this.color, title: 'Разбор партии с ботом', free: true });
+    };
     gameResultModal({
       emoji, title, sub: `${BOT_LEVELS[this.level].name} · ${reason}`, ratingDelta, achievements: fresh,
       buttons: [
-        { label: '📊 Разбор партии', cls: 'primary', onClick: async () => { const { openAnalysisFlow } = await import('./analysis.js'); openAnalysisFlow({ pgn: this.chess.pgn(), gameId: this.gameServerId, playerColor: this.color, title: 'Разбор партии с ботом', free: true }); } },
+        ...(history.some(m => m.color === this.color) ? [{
+          label: '🎯 Исправить ошибку', cls: 'primary',
+          onClick: async () => {
+            const { openRetryMistake } = await import('./retry-mistake.js');
+            await openRetryMistake(history, this.color, analysis);
+          },
+        }] : []),
+        { label: '📊 Разбор партии', cls: 'primary', onClick: analysis },
         { label: '🔄 Реванш', cls: 'green', onClick: () => startBotGame({ level: this.level, color: this.color === 'w' ? 'b' : 'w', tc: this.tcName, rated: this.rated }) },
-        { label: '🏠 На главную', onClick: async () => { const { nav } = await import('./main.js'); nav('home'); } },
+        { label: '🏠 На главную', onClick: () => window.__cc_nav('home') },
       ],
     });
   }

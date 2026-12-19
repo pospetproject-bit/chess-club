@@ -4,7 +4,7 @@ import { state, myId } from './api.js';
 import { initData, inTelegram } from './tg.js';
 import { sound } from './sound.js';
 import { openProfile } from './profile.js';
-import { showStormBoard } from './storm.js';
+import { showStormBoard } from './storm.js?v=club-5';
 
 let scope = 'all';
 let generation = 0;

@@ -91,6 +91,11 @@ async function handleMessage(msg) {
         parse_mode: 'HTML',
         reply_markup: playKeyboard('join_' + code),
       });
+    } else if (/^sc_[A-Za-z0-9_-]{24}$/.test(param) && msg.chat.type === 'private') {
+      await tgApi('sendMessage', {
+        chat_id: chatId, text: '⚡ Вас пригласили побить результат в «Шторме задач»!',
+        reply_markup: playKeyboard(param),
+      });
     } else if (param.startsWith('tour_')) {
       const id = param.slice(5);
       await tgApi('sendMessage', {

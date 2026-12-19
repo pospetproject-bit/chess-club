@@ -2,46 +2,54 @@
 // Серия из 5 верных подряд даёт +5 секунд. Рекорд клуба — в таблице.
 import { Chess } from '../vendor/chess.js';
 import { BoardView } from './board.js';
-import { el, esc, toast, modal } from './util.js';
+import { esc, toast, modal, copyText, fmtClock } from './util.js';
 import { api, state } from './api.js';
+import { createStormChallenge, fetchStormChallenge, finishStormChallenge, shareStormChallenge, stormChallengeLink } from './storm-challenge-client.js';
 import { sound } from './sound.js';
 import { announceAchievements } from './achievements.js';
-import { STORM_POOL } from './data-puzzles.js';
+import { STORM_RULES, STORM_RULES_VERSION, STORM_CHALLENGE_CODE, buildStormQueue,
+  stormQueueFromIds, isStormAnswer } from './storm-challenge.js';
 import { kingSquare } from './game-ui.js';
 import { goal } from './metrics.js';
 
-const START_SECONDS = 180;
-const PENALTY = 10;
-const COMBO_BONUS = 5;
-const POOL = STORM_POOL.filter(p => p.solution.length === 1);
-
-let run = null;
-
-function shuffled(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
-
-// порядок задач: сначала лёгкие, дальше всё сложнее (как в Puzzle Storm)
-function buildQueue() {
-  const bands = 4;
-  const out = [];
-  for (let b = 0; b < bands; b++) {
-    const from = Math.floor(POOL.length * b / bands), to = Math.floor(POOL.length * (b + 1) / bands);
-    out.push(...shuffled(POOL.slice(from, to)));
-  }
-  return out;
-}
+const { seconds: START_SECONDS, penalty: PENALTY, comboBonus: COMBO_BONUS,
+  correctDelay: CORRECT_DELAY, wrongDelay: WRONG_DELAY } = STORM_RULES;
+let activeRun = null;
 
 export function stormBest() { return state.me?.storm_best || 0; }
 
-export function startStorm() {
+export async function openStormChallenge(id) {
+  window.__cc_nav('puzzles');
+  if (!STORM_CHALLENGE_CODE.test(id)) { toast('Ссылка на вызов недействительна', 'err'); return; }
+  const m = modal('<h3>⚡ Вызов в «Шторме»</h3><div class="spinner"></div>');
+  let challenge;
+  try { ({ challenge } = await fetchStormChallenge(id)); } catch {}
+  if (!m.root.isConnected) return;
+  if (!challenge || challenge.version !== STORM_RULES_VERSION || !stormQueueFromIds(challenge.ids)) {
+    m.root.innerHTML = `<h3>Вызов недоступен</h3><p class="muted">Ссылка могла устареть. Попросите друга отправить новую или запустите обычный «Шторм».</p>
+      <button class="btn primary block" data-a="regular">Обычный «Шторм»</button>
+      <button class="btn ghost block" data-a="close">Закрыть</button>`;
+    m.root.querySelector('[data-a=regular]').onclick = () => { m.close(); startStorm(); };
+    m.root.querySelector('[data-a=close]').onclick = m.close;
+    return;
+  }
+  goal('storm_challenge_opened');
+  m.root.innerHTML = `<h3>⚡ Вызов в «Шторме»</h3><p class="muted">Результат друга: <b>${esc(challenge.target)}</b>. Решай те же задачи в том же порядке за три минуты. Этот забег не влияет на рекорды клуба.</p>
+    <button class="btn primary block" data-a="take">Принять вызов</button>
+    <button class="btn ghost block" data-a="close">К задачам</button>`;
+  m.root.querySelector('[data-a=take]').onclick = () => { m.close(); startStorm(challenge); };
+  m.root.querySelector('[data-a=close]').onclick = m.close;
+}
+
+export function startStorm(challenge = null) {
+  if (activeRun) { activeRun.over = true; clearInterval(activeRun.timer); }
+  const queue = challenge ? stormQueueFromIds(challenge.ids) : buildStormQueue();
+  if (!queue?.length) { window.__cc_nav('puzzles'); toast('Вызов недоступен', 'err'); return; }
   window.__cc_show('storm');
-  goal('storm_start');
+  goal(challenge ? 'storm_challenge_start' : 'storm_start');
   const root = document.getElementById('storm-root');
   root.innerHTML = `
-    <div class="back-row"><button class="btn sm" id="st-exit">← Выйти</button><h2>⚡ Шторм задач</h2></div>
+    <div class="back-row"><button class="btn sm" id="st-exit">← Выйти</button><h2>⚡ ${challenge ? 'Вызов в «Шторме»' : 'Шторм задач'}</h2></div>
     <div class="storm-hud">
       <div class="st-cell"><div class="st-v" id="st-score">0</div><div class="st-k">решено</div></div>
       <div class="st-cell st-time"><div class="st-v" id="st-time">3:00</div><div class="st-k">осталось</div></div>
@@ -50,47 +58,52 @@ export function startStorm() {
     <div class="st-bar"><i id="st-fill" style="width:100%"></i></div>
     <div id="st-board"></div>
     <p class="status-line" id="st-status">Мат в 1 или выигрыш фигуры — решай быстро!</p>
-    <div class="storm-foot muted">Ошибка: −${PENALTY} сек · серия из 5: +${COMBO_BONUS} сек · рекорд: ${stormBest()}</div>`;
+    <div class="storm-foot muted">Ошибка: −${PENALTY} сек · серия из 5: +${COMBO_BONUS} сек · ${challenge ? 'результат друга: ' + esc(challenge.target) : 'рекорд: ' + stormBest()}</div>`;
 
-  const queue = buildQueue();
-  run = {
-    idx: 0, score: 0, mistakes: 0, combo: 0, bestCombo: 0,
-    left: START_SECONDS, started: Date.now(), over: false, chess: null, board: null, timer: null,
+  const run = activeRun = {
+    idx: 0, score: 0, mistakes: 0, combo: 0, bestCombo: 0, moves: [],
+    deadline: START_SECONDS * 1000, started: performance.now(), over: false,
+    accepting: false, chess: null, board: null, timer: null,
   };
+  const elapsed = () => Math.floor(performance.now() - run.started);
   const $score = root.querySelector('#st-score'), $time = root.querySelector('#st-time'),
     $combo = root.querySelector('#st-combo'), $fill = root.querySelector('#st-fill'),
     $status = root.querySelector('#st-status');
 
   const paint = () => {
-    const m = Math.floor(Math.max(0, run.left) / 60), s = Math.floor(Math.max(0, run.left) % 60);
-    $time.textContent = `${m}:${String(s).padStart(2, '0')}`;
-    $fill.style.width = Math.max(0, Math.min(100, 100 * run.left / START_SECONDS)) + '%';
+    const left = Math.max(0, run.deadline - elapsed());
+    $time.textContent = fmtClock(left);
+    $fill.style.width = Math.min(100, 100 * left / (START_SECONDS * 1000)) + '%';
     $score.textContent = run.score;
     $combo.textContent = '×' + run.combo;
-    root.querySelector('.st-time').classList.toggle('low', run.left <= 30);
+    root.querySelector('.st-time').classList.toggle('low', left <= 30000);
   };
 
   const nextPuzzle = () => {
     if (run.over) return;
-    if (run.idx >= queue.length) run.idx = 0;
-    const p = queue[run.idx++];
-    run.puzzle = p;
+    if (elapsed() >= run.deadline) { finish(); return; }
+    const p = queue[run.idx++ % queue.length];
     run.chess = new Chess(p.fen);
     const orientation = p.fen.split(' ')[1];
+    run.accepting = true;
     run.board = new BoardView(root.querySelector('#st-board'), {
       orientation,
-      turnFn: () => run.over ? 'none' : orientation,
+      turnFn: () => run.over || !run.accepting ? 'none' : orientation,
       legalFn: sq => run.chess.moves({ square: sq, verbose: true }),
       onMove: (from, to, promo) => {
-        if (run.over) return false;
+        if (run.over || !run.accepting) return false;
+        const ms = elapsed();
+        if (ms >= run.deadline) { finish(); return false; }
+        run.accepting = false;
         const expect = p.solution[0];
-        const ok = (from + to + (promo || '')) === expect || (expect.length === 4 && from + to === expect);
-        if (!ok) {
-          run.mistakes++; run.combo = 0; run.left -= PENALTY;
+        const uci = from + to + (promo || '');
+        run.moves.push([ms, uci]);
+        if (!isStormAnswer(uci, expect)) {
+          run.mistakes++; run.combo = 0; run.deadline -= PENALTY * 1000;
           sound.error(); run.board.shake();
           $status.innerHTML = `<span class="st-bad">Мимо: −${PENALTY} сек</span> · верный ход был ${esc(expect.slice(0, 2) + '→' + expect.slice(2, 4))}`;
           paint();
-          if (run.left <= 0) finish(); else setTimeout(nextPuzzle, 700);
+          if (elapsed() >= run.deadline) finish(); else setTimeout(nextPuzzle, WRONG_DELAY);
           return false;
         }
         const mv = run.chess.move({ from, to, promotion: promo || 'q' });
@@ -100,10 +113,10 @@ export function startStorm() {
         run.score++; run.combo++;
         run.bestCombo = Math.max(run.bestCombo, run.combo);
         let msg = '<span class="st-good">Верно!</span>';
-        if (run.combo % 5 === 0) { run.left += COMBO_BONUS; msg += ` <span class="st-bonus">серия ×${run.combo}: +${COMBO_BONUS} сек</span>`; sound.coin(); }
+        if (run.combo % 5 === 0) { run.deadline += COMBO_BONUS * 1000; msg += ` <span class="st-bonus">серия ×${run.combo}: +${COMBO_BONUS} сек</span>`; sound.coin(); }
         $status.innerHTML = msg;
         paint();
-        setTimeout(nextPuzzle, 380);
+        setTimeout(nextPuzzle, CORRECT_DELAY);
         return true;
       },
     });
@@ -111,49 +124,94 @@ export function startStorm() {
     $status.textContent = p.theme.includes('мат') ? 'Мат в 1 ход' : 'Забери фигуру';
   };
 
-  const finish = () => {
+  const finish = async () => {
     if (run.over) return;
     run.over = true;
     clearInterval(run.timer);
     sound.end(true);
-    const seconds = Math.round((Date.now() - run.started) / 1000);
-    const score = run.score, mistakes = run.mistakes, bestCombo = run.bestCombo;
-    root.querySelector('#st-status').textContent = 'Время вышло!';
-    api.storm({ score, mistakes, seconds }).then(r => {
-      if (r.user) state.me = r.user;
-      announceAchievements(r.new_achievements);
-      showResult({ score, mistakes, bestCombo, record: r.record, best: r.best });
-    }).catch(() => showResult({ score, mistakes, bestCombo, record: false, best: stormBest() }));
+    paint();
+    const proof = { elapsed: Math.max(1, elapsed()), moves: run.moves };
+    const seconds = Math.round(proof.elapsed / 1000);
+    const { score, mistakes, bestCombo } = run;
+    $status.textContent = 'Время вышло!';
+    if (challenge) {
+      let result;
+      try { result = await finishStormChallenge(challenge.id, proof); } catch {}
+      if (result) goal('storm_challenge_finished');
+      if (run === activeRun && root.closest('.screen')?.classList.contains('active'))
+        showResult({ score, mistakes, bestCombo, target: challenge.target, verified: !!result });
+      return;
+    }
+    let result;
+    try {
+      result = await api.storm({ score, mistakes, seconds });
+      if (result.user) state.me = result.user;
+      announceAchievements(result.new_achievements);
+    } catch {}
+    if (run === activeRun && root.closest('.screen')?.classList.contains('active'))
+      showResult({ score, mistakes, bestCombo, record: result?.record, best: result?.best ?? stormBest(),
+        proof: result?.ok && score > 0 ? proof : null });
   };
 
-  const showResult = ({ score, mistakes, bestCombo, record, best }) => {
-    const m = modal(`<div class="result-emoji">${record ? '🏆' : '⚡'}</div>
-      <div class="result-title">${record ? 'Новый рекорд!' : 'Шторм завершён'}</div>
+  const showResult = ({ score, mistakes, bestCombo, record, best, proof, target, verified }) => {
+    const title = challenge ? (!verified ? 'Вызов завершён' : score > target ? 'Ты побил результат!' :
+      score === target ? 'Ничья!' : 'Результат друга устоял') : record ? 'Новый рекорд!' : 'Шторм завершён';
+    const m = modal(`<div class="result-emoji">${record || (challenge && verified && score > target) ? '🏆' : '⚡'}</div>
+      <div class="result-title">${title}</div>
       <div class="result-sub">Решено ${score} · ошибок ${mistakes} · лучшая серия ×${bestCombo}</div>
       <div class="storm-result">
         <div><b>${score}</b><span>задач</span></div>
-        <div><b>${best}</b><span>твой рекорд</span></div>
+        <div><b>${esc(challenge ? target : best)}</b><span>${challenge ? 'результат друга' : 'твой рекорд'}</span></div>
       </div>
+      ${challenge ? `<p class="muted">${verified ? 'Вызов не влияет на таблицу клуба.' : 'Сервер не подтвердил результат. Рекорды клуба не изменились.'}</p>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-        <button class="btn primary block" data-a="again">⚡ Ещё раз</button>
-        <button class="btn block" data-a="board">🏅 Таблица клуба</button>
+        ${proof ? '<button class="btn primary block" data-a="share">Побей мой результат</button>' : ''}
+        <button class="btn ${proof ? '' : 'primary '}block" data-a="again">${challenge ? 'Обычный «Шторм»' : '⚡ Ещё раз'}</button>
+        ${challenge ? '' : '<button class="btn block" data-a="board">🏅 Таблица клуба</button>'}
         <button class="btn ghost block" data-a="exit">К задачам</button>
       </div>`, { dismissable: false });
     m.root.querySelector('[data-a=again]').onclick = () => { m.close(); startStorm(); };
-    m.root.querySelector('[data-a=board]').onclick = () => { m.close(); showStormBoard(); };
+    const boardButton = m.root.querySelector('[data-a=board]');
+    if (boardButton) boardButton.onclick = () => { m.close(); showStormBoard(); };
     m.root.querySelector('[data-a=exit]').onclick = () => { m.close(); window.__cc_nav('puzzles'); };
+    const share = m.root.querySelector('[data-a=share]');
+    if (share) {
+      let link;
+      share.onclick = async () => {
+        share.disabled = true;
+        try {
+          if (!link) {
+            const { challenge: created } = await createStormChallenge(queue.map(p => p.id), proof);
+            if (!created || !STORM_CHALLENGE_CODE.test(created.id) || created.target !== score) throw Error();
+            link = stormChallengeLink(created.id, state.config);
+          }
+          if (!m.root.isConnected) return;
+          const sm = modal(`<h3>Побей мой результат</h3><p class="muted">Друг получит тот же набор задач. Ссылка действует 7 дней.</p>
+            <button class="btn primary block" data-a="send-challenge">Поделиться в Telegram</button>
+            <button class="btn block" data-a="copy-challenge" style="margin-top:8px">Скопировать ссылку</button>
+            <textarea class="ym-hide-content" data-storm-link aria-label="Ссылка на вызов" rows="2" readonly hidden></textarea>`);
+          const field = sm.root.querySelector('[data-storm-link]');
+          field.value = link;
+          sm.root.querySelector('[data-a=send-challenge]').onclick = () => shareStormChallenge(link, score);
+          sm.root.querySelector('[data-a=copy-challenge]').onclick = async () => {
+            if (await copyText(link)) toast('Ссылка скопирована', 'ok');
+            else { field.hidden = false; field.focus(); field.select(); }
+          };
+        } catch { toast('Не удалось создать вызов. Попробуй ещё раз.', 'err'); }
+        finally { share.disabled = false; }
+      };
+    }
   };
 
   root.querySelector('#st-exit').onclick = () => {
-    if (run.over) { window.__cc_nav('puzzles'); return; }
     run.over = true; clearInterval(run.timer);
+    if (run === activeRun) activeRun = null;
     window.__cc_nav('puzzles');
   };
 
   run.timer = setInterval(() => {
     if (run.over) return;
-    run.left -= 0.1;
-    if (run.left <= 0) { run.left = 0; paint(); finish(); return; }
+    if (elapsed() >= run.deadline) { finish(); return; }
     paint();
   }, 100);
 

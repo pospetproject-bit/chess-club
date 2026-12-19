@@ -164,6 +164,38 @@ app.post('/api/storm', (req, res) => {
   if (!r.ok) return res.status(400).json({ error: r.error });
   res.json(r);
 });
+// Bound the replay-validation work across both challenge write routes.
+let challengeWindow = 0, challengeWrites = 0;
+const challengeWritesByProfile = new Map();
+function limitChallengeWrites(req, res, next) {
+  const now = Date.now();
+  if (now - challengeWindow >= 60000) {
+    challengeWindow = now; challengeWrites = 0; challengeWritesByProfile.clear();
+  }
+  const id = req.user.id;
+  const count = challengeWritesByProfile.get(id) || 0;
+  if (count >= 8 || challengeWrites >= 120) {
+    return res.set('Retry-After', String(Math.max(1, Math.ceil((challengeWindow + 60000 - now) / 1000))))
+      .status(429).json({ error: 'too_many_challenge_requests' });
+  }
+  challengeWrites++;
+  challengeWritesByProfile.set(id, count + 1);
+  next();
+}
+app.post('/api/storm/challenges', limitChallengeWrites, (req, res) => {
+  const result = db.createStormChallenge(req.user, req.body?.ids, req.body?.proof);
+  return result.error ? res.status(result.error === 'too_many_challenges' ? 429 : 400).json(result) : res.status(201).json(result);
+});
+app.get('/api/storm/challenges/:id', (req, res) => {
+  const challenge = db.getStormChallenge(req.params.id);
+  res.set('Cache-Control', 'no-store');
+  return challenge ? res.json({ challenge }) : res.status(404).json({ error: 'challenge_unavailable' });
+});
+app.post('/api/storm/challenges/:id/finish', limitChallengeWrites, (req, res) => {
+  const result = db.finishStormChallenge(req.params.id, req.body);
+  return !result ? res.status(404).json({ error: 'challenge_unavailable' }) :
+    result.error ? res.status(400).json(result) : res.json(result);
+});
 app.get('/api/storm/leaderboard', (req, res) => res.json(db.stormLeaderboard(req.user)));
 
 // --- Профили ---
@@ -225,7 +257,8 @@ const rooms = new RoomManager(({ code, meta, pgn, result, reason, rated, players
 tours = new TournamentManager(rooms);
 rooms.tournaments = tours;
 wss.on('connection', ws => rooms.attach(ws));
-setInterval(() => { wss.clients.forEach(ws => { if (!ws.isAlive) return ws.terminate(); ws.isAlive = false; ws.ping(); }); }, 30000);
+// RoomManager owns the heartbeat for all attached sockets. A second timer can
+// see isAlive=false before a pong arrives and close a healthy connection.
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[server] Шахматный Клуб на http://0.0.0.0:${PORT} (demo=${DEMO_MODE})`);
