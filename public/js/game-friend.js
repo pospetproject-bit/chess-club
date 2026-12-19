@@ -7,7 +7,7 @@ import { sound } from './sound.js';
 import { store, toast, modal, confirmModal, el, esc, fmtClock, copyInviteLink } from './util.js';
 import { state as apiState, api, myId, myName, refreshMe } from './api.js';
 import { haptic, shareInvite, inviteLink, initData } from './tg.js';
-import { recordCompletedGame, gameResultModal } from './flow.js';
+import { recordCompletedGame, gameResultModal } from './flow.js?v=club-7';
 
 const REASONS = { checkmate: 'мат', resign: 'сдача', timeout: 'время', agreement: 'соглашение', stalemate: 'пат', material: 'недостаточно материала', repetition: 'повторение', fifty: 'правило 50 ходов', abandon: 'соперник покинул партию' };
 const TC_OPTIONS = [['none', 'Без часов'], ['3+2', '3 мин + 2 с'], ['5+0', '5 мин'], ['10+0', '10 мин']];
@@ -379,6 +379,7 @@ class FriendGame {
     const emoji = win ? '🏆' : draw ? '🤝' : '😔';
     const title = win ? 'Победа!' : draw ? 'Ничья' : 'Поражение';
     const pgnSans = st.moves.join(' ');
+    const shareCard = { fen: st.fen, result: st.result, mode: 'friend' };
     let ratingDelta = null, fresh = [];
     if (st.rated) {
       try {
@@ -391,11 +392,11 @@ class FriendGame {
     const tour = st.meta?.tournament || null;
     const backToTour = { label: '🏆 Вернуться к турниру', cls: 'green', onClick: async () => {
       this.conn.close();
-      const { openTournament } = await import('./tourney.js');
+      const { openTournament } = await import('./tourney.js?v=club-7');
       openTournament(tour);
     } };
     gameResultModal({
-      emoji, title, sub: REASONS[st.reason] || '', ratingDelta, achievements: fresh,
+      emoji, title, sub: REASONS[st.reason] || '', ratingDelta, achievements: fresh, shareCard,
       buttons: [
         tour ? backToTour : { label: '🔄 Реванш (смена цвета)', cls: 'green', onClick: () => { this.conn.send({ t: 'rematch' }); toast('Предложение реванша отправлено'); } },
         { label: '📊 Разбор партии', cls: 'primary', onClick: async () => {
@@ -489,12 +490,13 @@ export function startLocalGame() {
     if (over) return;
     over = true; refresh();
     recordCompletedGame('local');
+    const shareCard = { fen: chess.fen(), result, mode: 'local' };
     sound.end(true);
     try { await api.saveGame({ mode: 'local', result, player_color: 'w', pgn: chess.pgn() }); } catch {}
     gameResultModal({
       emoji: result === 'draw' ? '🤝' : '🏆',
       title: result === 'draw' ? 'Ничья' : result === 'w' ? 'Победили белые!' : 'Победили чёрные!',
-      sub: reason,
+      sub: reason, shareCard,
       buttons: [
         { label: '🔄 Новая партия', cls: 'green', onClick: () => startLocalGame() },
         { label: '🏠 На главную', onClick: async () => { window.__cc_nav('home'); } },

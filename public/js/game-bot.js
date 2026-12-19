@@ -7,7 +7,7 @@ import { sound } from './sound.js';
 import { store, toast, modal, confirmModal, el, esc, fmtClock } from './util.js';
 import { state, has, isPremium, api, purchase, myName, refreshMe, priceOf } from './api.js';
 import { haptic, showRewarded } from './tg.js';
-import { recordCompletedGame, gameResultModal } from './flow.js';
+import { recordCompletedGame, gameResultModal } from './flow.js?v=club-7';
 
 export const BOT_LEVELS = {
   easy: { name: 'Новичок Бобик', avatar: '🐣', sub: 'лёгкий · зевает фигуры' },
@@ -211,6 +211,7 @@ class BotGame {
     if (this.over) return;
     this.over = true; clearInterval(this.clockTimer); this.update();
     recordCompletedGame('bot');
+    const shareCard = { fen: this.chess.fen(), result, mode: 'bot' };
     const win = result === this.color, draw = result === 'draw';
     sound.end(win); haptic(win ? 'success' : draw ? 'warning' : 'error');
     let ratingDelta = null, fresh = [];
@@ -229,12 +230,12 @@ class BotGame {
       openAnalysisFlow({ pgn: this.chess.pgn(), gameId: this.gameServerId, playerColor: this.color, title: 'Разбор партии с ботом', free: true });
     };
     gameResultModal({
-      emoji, title, sub: `${BOT_LEVELS[this.level].name} · ${reason}`, ratingDelta, achievements: fresh,
+      emoji, title, sub: `${BOT_LEVELS[this.level].name} · ${reason}`, ratingDelta, achievements: fresh, shareCard,
       buttons: [
         ...(history.some(m => m.color === this.color) ? [{
           label: '🎯 Исправить ошибку', cls: 'primary',
           onClick: async () => {
-            const { openRetryMistake } = await import('./retry-mistake.js');
+            const { openRetryMistake } = await import('./retry-mistake.js?v=club-7');
             await openRetryMistake(history, this.color, analysis);
           },
         }] : []),

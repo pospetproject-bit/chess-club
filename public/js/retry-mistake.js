@@ -4,6 +4,7 @@ import { ask } from './ai.js';
 import { explainMove } from './explain.js';
 import { modal } from './util.js';
 import { goal } from './metrics.js';
+import { matchMateLesson } from './mate-lesson.js';
 
 const isMate = score => Math.abs(score) >= 9000;
 const equals = (a, b) => a?.from === b?.from && a?.to === b?.to && a?.promotion === b?.promotion;
@@ -115,6 +116,24 @@ function showPosition(m, target, color) {
     } catch { /* Giving the verified move is still useful if no explanation is available. */ }
     feedback.textContent = [lead, `Ход: ${move.san}.`, detail].filter(Boolean).join(' ');
     feedback.dataset.result = 'done';
+    const lesson = matchMateLesson(target);
+    if (lesson) {
+      const learn = document.createElement('button');
+      learn.type = 'button';
+      learn.className = 'btn block';
+      learn.id = 'retry-mate-lesson';
+      learn.textContent = lesson === 'm1' ? 'Урок: мат по последней горизонтали' : 'Урок: спёртый мат конём';
+      learn.onclick = async () => {
+        learn.disabled = true;
+        try {
+          const { openFreeMateLesson } = await import('./lessons.js?v=club-7');
+          if (!m.root.isConnected) return;
+          if (openFreeMateLesson(lesson)) m.close();
+        } catch { /* Keep practice open if loading the lesson failed. */ }
+        finally { learn.disabled = false; }
+      };
+      box.appendChild(learn);
+    }
   }
   show.onclick = () => { if (!done && !busy) finish(target.best, 'Вариант движка:'); };
 }

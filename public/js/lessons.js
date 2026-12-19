@@ -156,6 +156,15 @@ function renderPack(pack) {
   });
 }
 
+// Entry from practice: keep normal access checks and restrict to the free mate pack.
+export function openFreeMateLesson(id) {
+  const lesson = LESSONS.find(l => l.id === id && l.pack === 'mates');
+  if (!lesson || !PACKS.some(p => p.id === lesson.pack && p.free)) return false;
+  window.__cc_nav('learn');
+  startLesson(lesson);
+  return true;
+}
+
 // ---------- плеер урока ----------
 export function startLesson(lesson) {
   const pack = PACKS.find(p => p.id === lesson?.pack);

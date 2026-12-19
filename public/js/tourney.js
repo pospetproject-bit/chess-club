@@ -1,5 +1,5 @@
 // Турниры: лобби (создать/войти/мои турниры) и живая сетка на выбывание.
-import { Conn, joinRoomByCode } from './game-friend.js';
+import { Conn, joinRoomByCode } from './game-friend.js?v=club-7';
 import { api, state as apiState, myId, myName } from './api.js';
 import { el, esc, toast, copyInviteLink, confirmModal } from './util.js';
 import { tourLink, shareTour, haptic } from './tg.js';

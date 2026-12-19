@@ -511,7 +511,7 @@ await tp2.goto(BASE, { waitUntil: 'networkidle2' });
 await tp2.evaluate(() => { localStorage.setItem('cc_demo_id', JSON.stringify('e2e-tour-2')); localStorage.setItem('cc_demo_name', JSON.stringify('Соперник')); });
 await tp2.reload({ waitUntil: 'networkidle2' });
 await sleep(900);
-await tp2.evaluate(async c => { const { openTournament } = await import('/js/tourney.js?v=club-5'); openTournament(c, true); }, tcode);
+await tp2.evaluate(async c => { const { openTournament } = await import('/js/tourney.js?v=club-7'); openTournament(c, true); }, tcode);
 await sleep(1500);
 ok(/2\/8/.test(await text(tp2, '.tour-head .th-row')), 'второй игрок видит турнир и счёт 2/8');
 await page.waitForSelector('#t-start', { visible: true, timeout: 15000 });

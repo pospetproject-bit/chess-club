@@ -1,9 +1,10 @@
 // Общие флоу: реклама между партиями, модалка результата (рейтинг + ачивки).
-import { store, modal, el, esc } from './util.js';
+import { store, modal, el, esc, toast } from './util.js';
 import { noAds } from './api.js';
 import { inTelegram, showInterstitial } from './tg.js';
 import { goal } from './metrics.js';
 import { badgeSVG } from './achievements.js';
+import { gameCardData, openGameCard } from './game-card.js';
 
 const AD_INTERVAL = 1;
 const AD_GAME_COUNT = 'games_since_ad';
@@ -22,7 +23,7 @@ async function maybeShowAd() {
   try { await showInterstitial(); } catch { /* Игрок продолжает и при ошибке рекламы. */ }
 }
 
-export function gameResultModal({ emoji, title, sub, buttons = [], ratingDelta = null, achievements = [] }) {
+export function gameResultModal({ emoji, title, sub, buttons = [], ratingDelta = null, achievements = [], shareCard = null }) {
   let extra = '';
   if (ratingDelta !== null && ratingDelta !== undefined) {
     const cls = ratingDelta > 0 ? 'pos' : ratingDelta < 0 ? 'neg' : 'zero';
@@ -51,6 +52,21 @@ export function gameResultModal({ emoji, title, sub, buttons = [], ratingDelta =
       await b.onClick?.();
     };
     box.appendChild(btn);
+  }
+  // Opening a preview doesn't leave the result view. Existing result actions still handle ads.
+  if (shareCard && gameCardData(shareCard.fen, shareCard.result, shareCard.mode)) {
+    const btn = el('button', 'btn block', 'Поделиться карточкой');
+    btn.type = 'button';
+    btn.dataset.action = 'game-card';
+    let previewOpen = false;
+    btn.onclick = () => {
+      if (leaving || previewOpen || !m.root.isConnected) return;
+      previewOpen = true;
+      openGameCard(shareCard, () => { previewOpen = false; btn.focus(); }).catch(() => {
+        previewOpen = false; toast('Не удалось открыть карточку. Попробуй ещё раз.', 'err');
+      });
+    };
+    box.insertBefore(btn, box.lastElementChild);
   }
   return m;
 }
